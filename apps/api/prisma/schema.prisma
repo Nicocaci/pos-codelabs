@@ -1,0 +1,22 @@
+// La URL de conexión se configura en prisma.config.ts (Prisma 7).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+  // Imports sin extensión: la api compila a CommonJS con tsc (nest build).
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Modelo mínimo de prueba para validar la conexión y las migraciones.
+// Se reemplaza por los modelos del MVP en el módulo 1.
+model Ping {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("ping")
+}

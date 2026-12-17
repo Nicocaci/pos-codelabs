@@ -1,0 +1,36 @@
+# Dependencias
+node_modules/
+.pnpm-store/
+
+# Builds
+dist/
+build/
+dev-dist/
+*.tsbuildinfo
+
+# Cliente de Prisma generado
+apps/api/src/generated/
+
+# Variables de entorno (solo se versionan los .example)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Tests
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Configuración local de Claude Code
+.claude/settings.local.json

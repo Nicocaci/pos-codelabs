@@ -1,0 +1,36 @@
+{
+  "name": "codelabs-pos",
+  "private": true,
+  "description": "Codelabs POS: punto de venta en la nube para comercios de mostrador",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build:shared": "pnpm --filter @codelabs-pos/shared build",
+    "dev": "pnpm build:shared && pnpm --parallel --recursive --stream dev",
+    "build": "pnpm --recursive build",
+    "test": "pnpm --recursive --stream test",
+    "typecheck": "pnpm build:shared && pnpm --recursive typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @codelabs-pos/api db:migrate",
+    "db:seed": "pnpm --filter @codelabs-pos/api db:seed",
+    "db:studio": "pnpm --filter @codelabs-pos/api db:studio"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

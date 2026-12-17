@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Jest corre en CommonJS: el código fuente de shared (ESM) también se compila a CommonJS.
+    "module": "CommonJS",
+    "moduleResolution": "Bundler"
+  }
+}

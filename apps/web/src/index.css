@@ -1,0 +1,25 @@
+@import 'tailwindcss';
+
+/* Marca Codelabs: proporción 60 / 30 / 10 (tinta y bata / probeta / reactivo). */
+@theme {
+  --color-tinta: #0c1618;
+  --color-probeta: #2a4b4a;
+  --color-reactivo: #3ee6a0;
+  --color-alerta: #ffb84d;
+  --color-bata: #eef3f0;
+
+  --font-sans: 'Space Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-tinta font-sans text-bata antialiased;
+  }
+}

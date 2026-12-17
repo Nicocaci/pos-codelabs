@@ -1,0 +1,152 @@
+# Codelabs POS
+
+Sistema de punto de venta (POS) en la nube para kioscos, almacenes y cafeterías de Argentina (venta de mostrador). Es un producto SaaS de Codelabs (agencia digital, Buenos Aires) que se cobra con un abono mensual por comercio o por caja.
+
+Nombre comercial: **pendiente**. Hasta definirlo se usa "Codelabs POS".
+
+## Objetivo actual: MVP
+
+El MVP es la versión mínima que un comercio puede usar todos los días: cargar productos, vender, cobrar, cerrar caja y facturar. **No agregues funcionalidades fuera del MVP** sin que se pida explícitamente. Si algo parece necesario, proponelo y esperá confirmación.
+
+### Módulos del MVP (en este orden)
+
+- [ ] 1. **Base multi-cliente**: comercio, sucursal, usuarios, roles (dueño, encargado, cajero), login y PIN por empleado
+- [ ] 2. **Catálogo**: productos, códigos de barra, rubros, proveedores, importación por Excel y aumentos masivos (por %, rubro o proveedor)
+- [ ] 3. **Punto de venta**: escaneo o búsqueda, carrito, descuentos, medios de pago (efectivo, QR, débito/crédito como registro manual, transferencia) y ticket
+- [ ] 4. **Caja**: apertura, cierre, arqueo, ingresos y retiros de efectivo
+- [ ] 5. **Facturación ARCA**: factura B y C, nota de crédito. Primero en homologación
+- [ ] 6. **Mercado Pago**: QR dinámico con confirmación automática por webhook
+- [ ] 7. **Reportes básicos**: ventas por día, producto, medio de pago y cajero
+
+### Fuera del MVP (no construir todavía)
+
+Venta por peso con balanza, modo sin internet, multi-sucursal con transferencias de stock, bot para el dueño, cobro automático de suscripciones, mesas y comandas para cafeterías, app nativa Android y agente local de impresión ESC/POS.
+
+Dejá el diseño preparado para que se puedan sumar sin reescribir. Por ejemplo, la cantidad de cada ítem admite decimales para la futura venta por peso, y toda tabla tiene `sucursalId` cuando corresponde.
+
+## Stack
+
+| Capa | Tecnología |
+|---|---|
+| Monorepo | pnpm workspaces |
+| Lenguaje | TypeScript estricto en todo el repo |
+| API | NestJS (`apps/api`) |
+| Base de datos | PostgreSQL + Prisma |
+| Front | React + Vite (`apps/web`): POS y panel de administración en la misma app, con rutas `/pos` y `/admin` |
+| Estado del servidor | TanStack Query |
+| Ruteo | React Router |
+| Estilos | Tailwind CSS |
+| PWA | vite-plugin-pwa (el POS se instala como app en PC y Android) |
+| Validación | Zod, con esquemas compartidos en `packages/shared` |
+| Tests | Vitest (web y shared), Jest + Supertest (api, e2e contra una base de test) |
+| Deploy | Railway (api + PostgreSQL). Front estático en Railway |
+
+### Estructura
+
+```
+apps/
+  api/        NestJS: un módulo por dominio (auth, comercios, usuarios, catalogo, ventas, caja, facturacion, pagos, reportes)
+  web/        React: /pos (pantalla de venta) y /admin (panel del dueño)
+packages/
+  shared/     Esquemas Zod, tipos y utilidades de dinero compartidas por api y web
+```
+
+## Reglas de dominio (no negociables)
+
+1. **Multi-cliente**: toda tabla de negocio lleva `comercioId`. Ninguna consulta puede leer o escribir datos de otro comercio. El `comercioId` sale siempre del usuario autenticado, nunca del body o la URL. Aplicalo de forma centralizada (guard + extensión de Prisma) y cubrilo con tests.
+2. **Dinero**: los importes se guardan como **enteros en centavos** (`Int`/`BigInt`), nunca como `float`. Los cálculos de dinero se hacen con las utilidades de `packages/shared`. Moneda: ARS.
+3. **Cantidades**: `Decimal` con 3 decimales (para soportar kilos más adelante).
+4. **Transacciones**: una venta (cabecera + ítems + descuento de stock + movimiento de caja) se guarda en una única transacción. Si algo falla, no queda nada a medias.
+5. **Precios históricos**: cada ítem de venta guarda el precio y la descripción del momento de la venta. Cambiar un producto no modifica ventas pasadas.
+6. **Nada se borra físicamente** en ventas, caja ni facturas: se anula, con motivo, usuario y fecha. Los productos se desactivan.
+7. **Una venta requiere una caja abierta** del usuario o de la terminal.
+8. **Zona horaria**: `America/Argentina/Buenos_Aires` para los cierres de caja y los reportes por día. En la base, timestamps en UTC.
+9. **Stock**: puede quedar negativo (el comercio vende igual), pero se marca y se muestra en reportes.
+
+## Facturación ARCA (ex AFIP)
+
+- Web services oficiales de facturación electrónica (autenticación WSAA + WSFEv1). Comprobantes: Factura B, Factura C, Nota de crédito B y C.
+- Desarrollo siempre contra **homologación**. Producción solo con configuración explícita por comercio.
+- Certificado y clave privada **por comercio**, guardados cifrados (nunca en el repo ni en logs).
+- La numeración la da ARCA: consultar el último comprobante autorizado antes de emitir.
+- Si ARCA no responde, la venta se guarda igual y la factura queda **pendiente** para reintentar. Nunca se pierde una venta por un error de facturación.
+- Guardar CAE, vencimiento del CAE y la respuesta completa de ARCA.
+- Antes de implementar, verificar la documentación oficial vigente de ARCA: no asumir campos ni versiones de memoria.
+
+## Mercado Pago
+
+- QR dinámico por venta. La confirmación del pago llega por webhook y se valida la firma.
+- Las credenciales son por comercio y se guardan cifradas.
+- Verificar la documentación oficial vigente antes de implementar.
+
+## Impresión de tickets (MVP)
+
+- Ticket en HTML/CSS para papel de 58 mm y 80 mm (configurable por comercio), impreso con `window.print()`.
+- En PC se recomienda el modo de impresión silenciosa de Chrome. Todavía no hay agente local ni ESC/POS.
+- El lector de código de barras funciona como teclado (escribe el código y envía Enter): el input de búsqueda del POS siempre tiene el foco y procesa el Enter.
+
+## Seguridad
+
+- Auth: access token de vida corta + refresh token en cookie httpOnly. Contraseñas con argon2 o bcrypt.
+- PIN de empleado: solo para cambiar de cajero dentro de una sesión de terminal ya autenticada. Se hashea y tiene límite de intentos.
+- Roles: `DUENO`, `ENCARGADO`, `CAJERO`. Permisos chequeados en la API, no solo en el front.
+- Secretos solo en variables de entorno. Nunca commitear `.env`. Mantener `.env.example` actualizado.
+- Datos personales de clientes (Ley 25.326): pedir solo lo necesario para facturar.
+
+## UX del POS
+
+- Pensado para mostrador: velocidad ante todo. Vender un producto escaneado tiene que tomar un escaneo + un botón de cobrar.
+- Atajos de teclado para las acciones frecuentes (cobrar, cancelar, buscar, cambiar cantidad).
+- Botones grandes, aptos para pantalla táctil. Debe funcionar bien en 1366×768 y en tablets Android.
+- Textos de la interfaz en español rioplatense, claros y cortos.
+
+### Marca
+
+- Colores: Tinta `#0C1618` (fondos, texto), Probeta `#2A4B4A` (superficies), Reactivo `#3EE6A0` (acento principal), Alerta `#FFB84D` (detalles), Bata `#EEF3F0` (fondo claro). Proporción 60 / 30 / 10.
+- Tipografías: Space Grotesk (títulos y texto) y JetBrains Mono (números, códigos, montos).
+
+## Convenciones de código
+
+- Identificadores en inglés. Textos visibles para el usuario en español. Comentarios en español, solo cuando explican el porqué.
+- Módulos de NestJS por dominio: controller, service, DTOs (Zod), sin lógica de negocio en controllers.
+- Nada de `any`. Errores con excepciones de NestJS y mensajes claros en español para el usuario.
+- Migraciones de Prisma con nombre descriptivo. Nunca editar una migración ya aplicada.
+- Commits chicos, en español, con prefijo: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`.
+
+## Forma de trabajo con Claude Code
+
+1. Antes de un módulo nuevo: proponé el plan (modelos, endpoints, pantallas, tests) y esperá aprobación.
+2. Implementá en pasos chicos que compilen y pasen los tests.
+3. Todo endpoint nuevo lleva un test e2e, incluido uno que verifique que no se accede a datos de otro comercio.
+4. Al terminar: corré typecheck, lint y tests, y marcá el módulo en la lista de arriba.
+5. No instales dependencias nuevas sin explicar para qué y si hay una alternativa ya instalada.
+6. Si una decisión de este archivo te parece mala, decilo y proponé alternativa, pero no la cambies sin confirmación.
+
+## Comandos
+
+Requisitos: Node 24+, pnpm (vía Corepack) y Docker Desktop.
+
+```
+pnpm install          # instala todo y genera el cliente de Prisma (postinstall)
+pnpm db:up            # levanta PostgreSQL 17 en Docker (bases pos_dev y pos_test)
+pnpm db:down          # baja el contenedor (los datos quedan en el volumen)
+pnpm db:migrate       # prisma migrate dev (crear/aplicar migraciones en pos_dev)
+pnpm db:seed          # datos de prueba (vacío por ahora)
+pnpm db:studio        # Prisma Studio
+pnpm dev              # compila shared y levanta api (:3000) + web (:5173) en paralelo
+pnpm build            # build de producción de shared, api y web
+pnpm test             # Vitest (shared, web) + Jest unit y e2e (api, contra pos_test; requiere db:up)
+pnpm typecheck
+pnpm lint             # ESLint (lint:fix para corregir)
+pnpm format           # Prettier (format:check para verificar)
+```
+
+Por paquete: `pnpm --filter @codelabs-pos/api <script>` (también `test:unit`, `test:e2e`, `db:generate`, `db:deploy`).
+
+### Notas técnicas del monorepo
+
+- Versiones fijadas a propósito: **TypeScript 6.0** (typescript-eslint y ts-jest todavía no soportan TS 7), **NestJS 11** (la 12 es solo ESM y Jest con ESM es frágil), **Prisma 7.10** estable (no la 8 RC), **jsdom 29** (la 30+ pide Node 24.15).
+- `packages/shared` es ESM y se compila a `dist/` con `tsc`. La api (CommonJS) lo carga en runtime con `require(esm)` de Node 24. La web, Vitest y Jest usan directamente `src/` (condición de export `source` o `moduleNameMapper`).
+- Prisma 7: la URL de la base va en `apps/api/prisma.config.ts` (no en el schema). El cliente se genera en `apps/api/src/generated/prisma` (ignorado por git) y se conecta con `@prisma/adapter-pg`.
+- Tests e2e: `apps/api/.env.test` tiene que apuntar a una base cuyo nombre contenga "test". Las migraciones se aplican solas antes de correrlos.
+- pnpm 12 solo ejecuta scripts de instalación de los paquetes listados en `allowBuilds` (`pnpm-workspace.yaml`).
