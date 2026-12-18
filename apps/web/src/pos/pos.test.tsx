@@ -1,5 +1,7 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import type {
+  CashMovement,
+  CierreDetail,
   CreateVentaInput,
   PosProducto,
   PosStatus,
@@ -258,45 +260,216 @@ describe('Caja', () => {
     expect(sent).toEqual({ initialCashCents: 500050 });
   });
 
-  it('al cerrar muestra la diferencia', async () => {
+  const turno: TurnoSummary = {
+    id: id(6),
+    comercioName: 'Kiosco',
+    sucursalName: 'Centro',
+    cajaName: 'Caja 1',
+    openedAt: '2026-12-18T12:00:00.000Z',
+    openedByName: 'Ana',
+    closedAt: null,
+    closedByName: null,
+    initialCashCents: 100000,
+    expectedCashCents: 235000,
+    countedCashCents: null,
+    closingNote: null,
+    salesCount: 1,
+    voidedCount: 0,
+    totals: [{ method: 'EFECTIVO', amountCents: 135000 }],
+    incomeCents: 0,
+    withdrawalCents: 0,
+    movements: [],
+    arqueos: [],
+  };
+  const closed: TurnoSummary = {
+    ...turno,
+    closedAt: '2026-12-18T20:00:00.000Z',
+    closedByName: 'Ana',
+    countedCashCents: 230000,
+    arqueos: [
+      {
+        id: id(9),
+        type: 'CIERRE',
+        createdAt: '2026-12-18T20:00:00.000Z',
+        userName: 'Ana',
+        countedCashCents: 230000,
+        expectedCashCents: 235000,
+        bills: [{ value: 1000, count: 2 }],
+      },
+    ],
+  };
+  const retiro: CashMovement = {
+    id: id(8),
+    type: 'RETIRO',
+    amountCents: 50000,
+    reason: 'Pago a proveedor',
+    createdAt: '2026-12-18T13:00:00.000Z',
+    userName: 'Ana',
+    voided: null,
+  };
+  const asCashier = () =>
+    auth({ ...owner, isPinMode: true, user: { ...owner.user, role: 'CAJERO' } });
+  /** Guarda el texto de cada ticket que se manda a imprimir. */
+  const stubPrint = () => {
+    const tickets: string[] = [];
+    vi.stubGlobal('print', () => {
+      tickets.push(document.querySelector('.ticket')?.textContent ?? '');
+    });
+    return tickets;
+  };
+
+  it('el cajero cuenta por billete a ciegas y al cerrar ve la diferencia', async () => {
+    const tickets = stubPrint();
+    const sent: unknown[] = [];
     let isOpen = true;
-    const turno: TurnoSummary = {
-      id: id(6),
-      cajaName: 'Caja 1',
-      openedAt: '2026-12-18T12:00:00.000Z',
-      openedByName: 'Ana',
-      closedAt: null,
-      closedByName: null,
-      initialCashCents: 100000,
-      expectedCashCents: 235000,
-      countedCashCents: null,
-      salesCount: 1,
-      voidedCount: 0,
-      totals: [{ method: 'EFECTIVO', amountCents: 135000 }],
-    };
     mockApi({
       ...base,
+      'POST /auth/refresh': asCashier,
       'GET /pos/estado': () => json(isOpen ? status : { ...status, turno: null }),
-      'GET /turnos/actual': () => json(turno),
-      'POST /turnos/cerrar': () => {
+      'GET /turnos/actual': () => json({ ...turno, expectedCashCents: null, totals: [] }),
+      'POST /turnos/cerrar': (init) => {
+        sent.push(JSON.parse(String(init.body)));
         isOpen = false;
-        return json({
-          ...turno,
-          closedAt: '2026-12-18T20:00:00.000Z',
-          closedByName: 'Ana',
-          countedCashCents: 230000,
-        });
+        return json(closed);
       },
     });
     renderApp('/pos');
     fireEvent.click(await screen.findByRole('button', { name: 'Cerrar caja' }));
-    const input = await screen.findByLabelText(/^Efectivo contado/);
-    fireEvent.change(input, { target: { value: '2300' } });
-    const form = input.closest('form') as HTMLFormElement;
-    fireEvent.click(within(form).getByRole('button', { name: 'Cerrar caja' }));
+    await screen.findByText(/Al cerrar vas a ver si falta o sobra/);
+    expect(screen.queryByText(/esperado/)).toBeNull();
+
+    // Sin cargar nada no se cierra en cero.
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar caja' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cargá lo que contaste');
+    expect(sent).toEqual([]);
+
+    type('Billetes de $ 1.000', '2');
+    type('Monedas y chicos ($)', '300');
+    expect(screen.getByText('$ 2.300,00')).toBeInTheDocument();
+    type('Observación (opcional)', 'Faltó cambio');
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar caja' }));
     expect(await screen.findByText('Faltan $ 50,00')).toBeInTheDocument();
+    expect(sent).toEqual([
+      {
+        turnoId: id(6),
+        countedCashCents: 230000,
+        bills: [{ value: 1000, count: 2 }],
+        note: 'Faltó cambio',
+      },
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Imprimir cierre' }));
+    await waitFor(() => expect(tickets).toHaveLength(1));
+    expect(tickets[0]).toContain('CIERRE DE CAJA');
+    expect(tickets[0]).toContain('2 x $ 1.000,00');
+    expect(tickets[0]).toContain('Monedas y chicos$ 300,00');
     fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
     expect(await screen.findByText('Caja 1 está cerrada')).toBeInTheDocument();
+  });
+
+  it('guarda un arqueo con el total escrito, sin cerrar la caja', async () => {
+    const sent: unknown[] = [];
+    mockApi({
+      ...base,
+      'GET /turnos/actual': () => json(turno),
+      'POST /turnos/arqueos': (init) => {
+        sent.push(JSON.parse(String(init.body)));
+        return json({ ...closed.arqueos[0], type: 'PARCIAL', bills: null }, 201);
+      },
+    });
+    renderApp('/pos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar caja' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Escribir el total' }));
+    type(/^Efectivo contado/, '2300');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar arqueo sin cerrar' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Arqueo guardado: $ 2.300,00. Faltan $ 50,00',
+    );
+    expect(sent).toEqual([{ turnoId: id(6), countedCashCents: 230000, bills: null }]);
+    expect(screen.getByLabelText(/^Efectivo contado/)).toHaveValue('');
+  });
+
+  it('un retiro que se corta se reintenta con el mismo identificador', async () => {
+    const tickets = stubPrint();
+    const sent: { requestId: string }[] = [];
+    mockApi({
+      ...base,
+      'GET /turnos/movimientos': () => json(sent.length > 1 ? [retiro] : []),
+      'POST /turnos/movimientos': (init) => {
+        sent.push(JSON.parse(String(init.body)) as { requestId: string });
+        if (sent.length === 1) throw new TypeError('Failed to fetch');
+        return json(retiro, 201);
+      },
+    });
+    renderApp('/pos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ingreso / Retiro' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Retiro' }));
+    type('Importe', '500');
+    fireEvent.click(screen.getByRole('button', { name: 'Pago a proveedor' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar retiro' }));
+    await screen.findByText(/No sabemos si el retiro de \$ 500,00/);
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText(/· Pago a proveedor/)).toBeInTheDocument();
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+    expect(sent[0]).toMatchObject({
+      type: 'RETIRO',
+      amountCents: 50000,
+      reason: 'Pago a proveedor',
+    });
+    expect(screen.getByLabelText('Importe')).toHaveValue('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Imprimir' }));
+    await waitFor(() => expect(tickets[0]).toContain('RETIRO$ 500,00'));
+  });
+
+  it('el cajero registra ingresos, pero no retira ni anula', async () => {
+    mockApi({
+      ...base,
+      'POST /auth/refresh': asCashier,
+      'GET /turnos/movimientos': () => json([retiro]),
+    });
+    renderApp('/pos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ingreso / Retiro' }));
+    await screen.findByText(/· Pago a proveedor/);
+    expect(screen.getByRole('button', { name: 'Registrar ingreso' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retiro' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Anular' })).toBeNull();
+  });
+
+  it('el panel filtra los cierres y muestra e imprime el detalle', async () => {
+    const tickets = stubPrint();
+    const cierre = {
+      id: id(6),
+      sucursalName: 'Centro',
+      cajaName: 'Caja 1',
+      openedAt: turno.openedAt,
+      closedAt: closed.closedAt,
+      closedByName: 'Ana',
+      expectedCashCents: 235000,
+      countedCashCents: 230000,
+      closingNote: null,
+    };
+    const detail: CierreDetail = { ...closed, movements: [retiro], voidedSales: [] };
+    mockApi({
+      ...base,
+      'GET /cajas': () => json([]),
+      'GET /cierres': () => json([]),
+      'GET /cierres?from=2026-12-18': () => json([cierre]),
+      [`GET /cierres/${id(6)}`]: () => json(detail),
+      'GET /comercio': () =>
+        json({ id: id(2), name: 'Kiosco', ticketWidthMm: 58, cashierDiscountPercent: 10 }),
+    });
+    renderApp('/admin/cierres');
+    await screen.findByText('No hay cierres para mostrar.');
+    type('Desde', '2026-12-18');
+    fireEvent.click(await screen.findByRole('link', { name: /Centro · Caja 1.*Faltan \$ 50,00/ }));
+    expect(await screen.findByText(/· Pago a proveedor/)).toBeInTheDocument();
+    expect(screen.getByText('2 x $ 1.000,00 · Monedas y chicos $ 300,00')).toBeInTheDocument();
+    const print = screen.getByRole('button', { name: 'Imprimir cierre' });
+    await waitFor(() => expect(print).toBeEnabled());
+    fireEvent.click(print);
+    await waitFor(() => expect(tickets[0]).toContain('Retiro: Pago a proveedor-$ 500,00'));
   });
 
   it('el cajero no ve el botón de anular; el encargado sí', async () => {

@@ -1,4 +1,4 @@
-export const TIME_ZONE = 'America/Argentina/Buenos_Aires';
+import { TIME_ZONE } from '@codelabs-pos/shared';
 
 const dateTimeFormat = new Intl.DateTimeFormat('es-AR', {
   timeZone: TIME_ZONE,

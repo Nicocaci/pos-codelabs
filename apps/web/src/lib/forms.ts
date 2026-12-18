@@ -1,4 +1,4 @@
-import { toCents } from '@codelabs-pos/shared';
+import { TIME_ZONE, toCents } from '@codelabs-pos/shared';
 import type { FormEvent } from 'react';
 
 /** Lee los campos de texto de un formulario y evita el envío del navegador. */
@@ -30,7 +30,7 @@ const dateFormat = new Intl.DateTimeFormat('es-AR', {
   dateStyle: 'short',
   timeStyle: 'short',
   hourCycle: 'h23',
-  timeZone: 'America/Argentina/Buenos_Aires',
+  timeZone: TIME_ZONE,
 });
 
 export function formatDate(iso: string): string {

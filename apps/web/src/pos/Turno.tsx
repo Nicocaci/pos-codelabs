@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
+  ArqueoSchema,
   formatARS,
-  MEDIO_PAGO_NAMES,
   PosStatusSchema,
   SessionInfoSchema,
   SucursalSchema,
@@ -12,7 +13,10 @@ import {
 import { useSession, useSessionContext } from '../auth/session';
 import { Button, Card, ErrorText, Field, SelectField } from '../components/ui';
 import { getJson, sendJson } from '../lib/api';
-import { formatDate, parseMoney, readForm } from '../lib/forms';
+import { parseMoney, readForm } from '../lib/forms';
+import { CashCount } from './CashCount';
+import { Difference, TurnoResumen } from './TurnoResumen';
+import { useCashCount } from './useCashCount';
 
 function SucursalSelect() {
   const session = useSession();
@@ -127,47 +131,82 @@ export function AbrirCaja({
   );
 }
 
-function Line({ label, cents, strong }: { label: string; cents: number; strong?: boolean }) {
+function CountForm({
+  turno,
+  onClosed,
+  onCounted,
+}: {
+  turno: TurnoSummary;
+  onClosed: (turno: TurnoSummary) => void;
+  onCounted: () => void;
+}) {
+  const count = useCashCount();
+  const [note, setNote] = useState('');
+  const close = useMutation({
+    mutationFn: async () =>
+      sendJson(
+        'POST',
+        '/turnos/cerrar',
+        { turnoId: turno.id, ...count.read(), note },
+        TurnoSummarySchema,
+      ),
+    onSuccess: onClosed,
+  });
+  const arqueo = useMutation({
+    mutationFn: async () =>
+      sendJson('POST', '/turnos/arqueos', { turnoId: turno.id, ...count.read() }, ArqueoSchema),
+    onSuccess: () => {
+      count.clear();
+      onCounted();
+    },
+  });
+  const isPending = close.isPending || arqueo.isPending;
   return (
-    <div className={`flex justify-between gap-4 py-2 ${strong ? 'text-lg font-bold' : ''}`}>
-      <dt>{label}</dt>
-      <dd className="font-mono">{formatARS(cents)}</dd>
-    </div>
-  );
-}
-
-function Resumen({ turno }: { turno: TurnoSummary }) {
-  const difference =
-    turno.countedCashCents === null ? null : turno.countedCashCents - turno.expectedCashCents;
-  return (
-    <div className="space-y-3">
-      <p className="text-sm text-bata/70">
-        Abrió {turno.openedByName}, {formatDate(turno.openedAt)}.{' '}
-        {turno.closedAt && `Cerró ${turno.closedByName}, ${formatDate(turno.closedAt)}.`}
-      </p>
-      <p>
-        {turno.salesCount} {turno.salesCount === 1 ? 'venta' : 'ventas'}
-        {turno.voidedCount > 0 &&
-          ` · ${turno.voidedCount} ${turno.voidedCount === 1 ? 'anulada' : 'anuladas'}`}
-      </p>
-      <dl className="divide-y divide-probeta/60">
-        {turno.totals.map(({ method, amountCents }) => (
-          <Line key={method} label={MEDIO_PAGO_NAMES[method]} cents={amountCents} />
-        ))}
-        <Line label="Efectivo inicial" cents={turno.initialCashCents} />
-        <Line label="Efectivo esperado en el cajón" cents={turno.expectedCashCents} strong />
-        {turno.countedCashCents !== null && (
-          <Line label="Efectivo contado" cents={turno.countedCashCents} strong />
-        )}
-      </dl>
-      {difference !== null && (
-        <p className={`text-lg font-bold ${difference === 0 ? 'text-reactivo' : 'text-alerta'}`}>
-          {difference === 0
-            ? 'La caja cierra justa.'
-            : `${difference < 0 ? 'Faltan' : 'Sobran'} ${formatARS(Math.abs(difference))}`}
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (isPending) return;
+        arqueo.reset();
+        close.mutate();
+      }}
+    >
+      <CashCount count={count} />
+      <Field
+        label="Observación (opcional)"
+        maxLength={300}
+        autoComplete="off"
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+      />
+      <ErrorText error={close.error ?? arqueo.error} />
+      {arqueo.data && (
+        <p role="status">
+          Arqueo guardado: {formatARS(arqueo.data.countedCashCents)}.{' '}
+          {arqueo.data.expectedCashCents !== null && (
+            <Difference
+              counted={arqueo.data.countedCashCents}
+              expected={arqueo.data.expectedCashCents}
+            />
+          )}
         </p>
       )}
-    </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="warning" disabled={isPending}>
+          Cerrar caja
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={isPending}
+          onClick={() => {
+            close.reset();
+            arqueo.mutate();
+          }}
+        >
+          Guardar arqueo sin cerrar
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -176,56 +215,52 @@ export function CerrarCaja({ onClosed }: { onClosed: (turno: TurnoSummary) => vo
     queryKey: ['pos', 'turno'],
     queryFn: () => getJson('/turnos/actual', TurnoSummarySchema),
   });
-  const mutation = useMutation({
-    mutationFn: async ({ turnoId, text }: { turnoId: string; text: string }) => {
-      const body = { turnoId, countedCashCents: parseMoney(text, 'Efectivo contado') };
-      return sendJson('POST', '/turnos/cerrar', body, TurnoSummarySchema);
-    },
-    onSuccess: onClosed,
-  });
   return (
     <Card>
-      <div className="max-w-lg space-y-4">
-        <h2 className="text-xl font-bold">Cerrar caja</h2>
-        {turno.isPending && <p>Cargando…</p>}
-        <ErrorText error={turno.error} />
-        {turno.data && (
-          <>
-            <Resumen turno={turno.data} />
-            <form
-              className="space-y-4"
-              onSubmit={(event) =>
-                mutation.mutate({ turnoId: turno.data.id, text: readForm(event)('cash') })
-              }
-            >
-              <Field
-                label="Efectivo contado"
-                name="cash"
-                inputMode="decimal"
-                autoComplete="off"
-                hint="Contá todo lo que hay en el cajón, incluido el efectivo inicial."
-                required
-                autoFocus
-              />
-              <ErrorText error={mutation.error} />
-              <Button type="submit" variant="warning" disabled={mutation.isPending}>
-                Cerrar caja
-              </Button>
-            </form>
-          </>
-        )}
-      </div>
+      <h2 className="mb-4 text-xl font-bold">Contar y cerrar la caja</h2>
+      {turno.isPending && <p>Cargando…</p>}
+      <ErrorText error={turno.error} />
+      {turno.data && (
+        <div className="grid items-start gap-8 lg:grid-cols-[1fr_24rem]">
+          <CountForm
+            turno={turno.data}
+            onClosed={onClosed}
+            onCounted={() => void turno.refetch()}
+          />
+          <div className="space-y-3">
+            <TurnoResumen turno={turno.data} />
+            {turno.data.expectedCashCents === null && (
+              <p className="text-sm text-bata/70">
+                Contá el efectivo. Al cerrar vas a ver si falta o sobra.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </Card>
   );
 }
 
-export function CajaCerrada({ turno, onDone }: { turno: TurnoSummary; onDone: () => void }) {
+export function CajaCerrada({
+  turno,
+  onPrint,
+  onDone,
+}: {
+  turno: TurnoSummary;
+  onPrint: () => void;
+  onDone: () => void;
+}) {
   return (
     <Card>
       <div className="max-w-lg space-y-4">
         <h2 className="text-xl font-bold">{turno.cajaName}: cierre guardado</h2>
-        <Resumen turno={turno} />
-        <Button onClick={onDone}>Listo</Button>
+        <TurnoResumen turno={turno} />
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onDone}>Listo</Button>
+          <Button variant="secondary" onClick={onPrint}>
+            Imprimir cierre
+          </Button>
+        </div>
       </div>
     </Card>
   );

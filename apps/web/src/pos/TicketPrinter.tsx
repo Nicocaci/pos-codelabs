@@ -1,9 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { formatARS, formatQuantity, MEDIO_PAGO_NAMES, type Venta } from '@codelabs-pos/shared';
 import { createPortal } from 'react-dom';
 import { formatDate } from '../lib/forms';
 
-function Row({ label, cents, strong }: { label: string; cents: number; strong?: boolean }) {
+export function TicketRow({
+  label,
+  cents,
+  strong,
+}: {
+  label: string;
+  cents: number;
+  strong?: boolean;
+}) {
   return (
     <p className={`flex justify-between gap-2 ${strong ? 'text-[1.3em] font-bold' : ''}`}>
       <span>{label}</span>
@@ -28,25 +36,25 @@ export function Ticket({ venta }: { venta: Venta }) {
         {venta.items.map((item, index) => (
           <li key={index}>
             <p>{item.name}</p>
-            <Row
+            <TicketRow
               label={`${formatQuantity(item.quantity)} x ${formatARS(item.unitPriceCents)}`}
               cents={item.totalCents + item.discountCents}
             />
-            {item.discountCents > 0 && <Row label="Descuento" cents={-item.discountCents} />}
+            {item.discountCents > 0 && <TicketRow label="Descuento" cents={-item.discountCents} />}
           </li>
         ))}
       </ul>
       {venta.discountCents > 0 && (
         <>
-          <Row label="Subtotal" cents={venta.subtotalCents} />
-          <Row label="Descuento" cents={-venta.discountCents} />
+          <TicketRow label="Subtotal" cents={venta.subtotalCents} />
+          <TicketRow label="Descuento" cents={-venta.discountCents} />
         </>
       )}
-      <Row label="TOTAL" cents={venta.totalCents} strong />
+      <TicketRow label="TOTAL" cents={venta.totalCents} strong />
       {venta.payments.map(({ method, receivedCents }) => (
-        <Row key={method} label={MEDIO_PAGO_NAMES[method]} cents={receivedCents} />
+        <TicketRow key={method} label={MEDIO_PAGO_NAMES[method]} cents={receivedCents} />
       ))}
-      {venta.changeCents > 0 && <Row label="Vuelto" cents={venta.changeCents} />}
+      {venta.changeCents > 0 && <TicketRow label="Vuelto" cents={venta.changeCents} />}
       <footer className="mt-3 text-center">
         <p>¡Gracias por tu compra!</p>
         <p>No válido como factura</p>
@@ -59,11 +67,11 @@ const MM_PER_PX = 25.4 / 96;
 
 /** Imprime el ticket apenas se monta. Al terminar avisa para que se lo quite de la página. */
 export function TicketPrinter({
-  venta,
+  children,
   widthMm,
   onDone,
 }: {
-  venta: Venta;
+  children: ReactNode;
   widthMm: number;
   onDone: () => void;
 }) {
@@ -89,7 +97,7 @@ export function TicketPrinter({
       // Las impresoras térmicas no llegan a los bordes del papel.
       style={{ width: `${widthMm}mm`, padding: widthMm === 58 ? '2mm 5mm' : '2mm 4mm' }}
     >
-      <Ticket venta={venta} />
+      {children}
     </div>,
     document.body,
   );

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import type { TurnoSummary, Venta } from '@codelabs-pos/shared';
 import { Link } from 'react-router';
 import { canUseAdmin, useSession } from '../auth/session';
@@ -6,13 +6,15 @@ import { LogoutButton } from '../components/LogoutButton';
 import { PinSwitch } from '../components/PinSwitch';
 import { Button, ErrorText } from '../components/ui';
 import { useHotkeys } from '../pos/hotkeys';
-import { TicketPrinter } from '../pos/TicketPrinter';
+import { Movimientos } from '../pos/Movimientos';
+import { TicketCierre, TicketMovimiento } from '../pos/TicketCaja';
+import { Ticket, TicketPrinter } from '../pos/TicketPrinter';
 import { AbrirCaja, CajaCerrada, CerrarCaja, ElegirCaja } from '../pos/Turno';
 import { usePosStatus } from '../pos/usePosStatus';
 import { VentasTurno } from '../pos/VentasTurno';
 import { VentaScreen } from '../pos/VentaScreen';
 
-type View = 'venta' | 'ventas' | 'cierre' | 'caja' | 'pin';
+type View = 'venta' | 'ventas' | 'movimientos' | 'cierre' | 'caja' | 'pin';
 
 function Terminal() {
   const session = useSession();
@@ -20,8 +22,9 @@ function Terminal() {
   const [view, setView] = useState<View>('venta');
   const [startsBrowsing, setStartsBrowsing] = useState(false);
   const [closed, setClosed] = useState<TurnoSummary | null>(null);
-  const [toPrint, setToPrint] = useState<Venta | null>(null);
+  const [toPrint, setToPrint] = useState<ReactNode>(null);
   const endPrint = useCallback(() => setToPrint(null), []);
+  const printVenta = (venta: Venta) => setToPrint(<Ticket venta={venta} />);
   const openSale = (withProducts = false) => {
     setStartsBrowsing(withProducts);
     setView('venta');
@@ -30,12 +33,20 @@ function Terminal() {
   const isOpen = Boolean(status?.turno) && !closed;
 
   // En la pantalla de venta, F2 lo maneja el buscador.
-  const canGoToSale = isOpen && (view === 'ventas' || view === 'cierre' || view === 'caja');
+  const canGoToSale = isOpen && view !== 'venta' && view !== 'pin';
   useHotkeys(canGoToSale ? { F2: () => openSale(true) } : {});
 
   const renderView = () => {
     if (view === 'pin') return <PinSwitch onClose={() => setView('venta')} />;
-    if (closed) return <CajaCerrada turno={closed} onDone={() => setClosed(null)} />;
+    if (closed) {
+      return (
+        <CajaCerrada
+          turno={closed}
+          onPrint={() => setToPrint(<TicketCierre turno={closed} />)}
+          onDone={() => setClosed(null)}
+        />
+      );
+    }
     if (!status) return query.error ? <ErrorText error={query.error} /> : <p>Cargando…</p>;
     if (view === 'caja' || !status.caja) {
       return (
@@ -51,7 +62,18 @@ function Terminal() {
     }
     if (!status.turno) return <AbrirCaja cajaName={status.caja.name} onOpened={setStatus} />;
     if (view === 'ventas') {
-      return <VentasTurno onPrint={setToPrint} onVoided={() => void refresh()} />;
+      return <VentasTurno onPrint={printVenta} onVoided={() => void refresh()} />;
+    }
+    if (view === 'movimientos') {
+      const { name } = status.caja;
+      return (
+        <Movimientos
+          onPrint={(movement) =>
+            setToPrint(<TicketMovimiento movement={movement} cajaName={name} />)
+          }
+          onChange={() => void refresh()}
+        />
+      );
     }
     if (view === 'cierre') {
       return (
@@ -68,7 +90,7 @@ function Terminal() {
       <VentaScreen
         startsBrowsing={startsBrowsing}
         status={status}
-        onPrint={setToPrint}
+        onPrint={printVenta}
         onStatusChange={() => void refresh()}
       />
     );
@@ -92,6 +114,9 @@ function Terminal() {
             <>
               <Button variant="secondary" onClick={() => setView('ventas')}>
                 Ventas
+              </Button>
+              <Button variant="secondary" onClick={() => setView('movimientos')}>
+                Ingreso / Retiro
               </Button>
               <Button variant="secondary" onClick={() => setView('cierre')}>
                 Cerrar caja
@@ -119,7 +144,9 @@ function Terminal() {
       </header>
       <main>{renderView()}</main>
       {toPrint && (
-        <TicketPrinter venta={toPrint} widthMm={status?.ticketWidthMm ?? 80} onDone={endPrint} />
+        <TicketPrinter widthMm={status?.ticketWidthMm ?? 80} onDone={endPrint}>
+          {toPrint}
+        </TicketPrinter>
       )}
     </div>
   );

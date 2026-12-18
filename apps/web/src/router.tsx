@@ -3,6 +3,8 @@ import { HomeRedirect, RequireAdmin, RequireSession } from './auth/guards';
 import { AdminLayout } from './routes/admin/AdminLayout';
 import { AumentosPage } from './routes/admin/AumentosPage';
 import { CajasPage } from './routes/admin/CajasPage';
+import { CierrePage } from './routes/admin/CierrePage';
+import { CierresPage } from './routes/admin/CierresPage';
 import { ProveedoresPage, RubrosPage } from './routes/admin/ClasificacionPage';
 import { ComercioPage } from './routes/admin/ComercioPage';
 import { EmpleadosPage } from './routes/admin/EmpleadosPage';
@@ -34,6 +36,8 @@ export const routes: RouteObject[] = [
           { path: 'rubros', element: <RubrosPage /> },
           { path: 'proveedores', element: <ProveedoresPage /> },
           { path: 'empleados', element: <EmpleadosPage /> },
+          { path: 'cierres', element: <CierresPage /> },
+          { path: 'cierres/:id', element: <CierrePage /> },
           { path: 'cajas', element: <CajasPage /> },
           { path: 'sucursales', element: <SucursalesPage /> },
           { path: 'comercio', element: <ComercioPage /> },
