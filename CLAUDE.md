@@ -11,7 +11,7 @@ El MVP es la versión mínima que un comercio puede usar todos los días: cargar
 ### Módulos del MVP (en este orden)
 
 - [x] 1. **Base multi-cliente**: comercio, sucursal, usuarios, roles (dueño, encargado, cajero), login y PIN por empleado
-- [ ] 2. **Catálogo**: productos, códigos de barra, rubros, proveedores, stock por sucursal, importación por Excel y aumentos masivos (por %, rubro o proveedor)
+- [x] 2. **Catálogo**: productos, códigos de barra, rubros, proveedores, stock por sucursal, importación por Excel y aumentos masivos (por %, rubro o proveedor)
 - [ ] 3. **Punto de venta**: escaneo o búsqueda, carrito, descuentos, medios de pago (efectivo, QR, débito/crédito como registro manual, transferencia) y ticket
 - [ ] 4. **Caja**: apertura, cierre, arqueo, ingresos y retiros de efectivo
 - [ ] 5. **Facturación ARCA**: factura B y C, nota de crédito. Primero en homologación
@@ -159,6 +159,8 @@ Por paquete: `pnpm --filter @codelabs-pos/api <script>` (también `test:unit`, `
 
 - Los módulos de negocio usan `TenantPrismaService.db`, que filtra por el comercio de la sesión. `PrismaService` no filtra: solo se usa en auth, health y comandos internos (lo controla ESLint).
 - Ese cliente rechaza SQL directo y escrituras anidadas (`connect`, `create` dentro de otra entidad): cada escritura va por separado, dentro de `db.$transaction` si hace falta.
+- Para escrituras masivas existe `TenantPrismaService.rawSql`, que no filtra solo: cada tabla de la consulta tiene que llevar el `comercioId` que recibe.
+- Los productos se escriben siempre con `CatalogWriter.write` (bloquea el catálogo del comercio y sube `catalogVersion`, que invalida las vistas previas) y el stock con `StockService.change` (deja el movimiento). El módulo de ventas tiene que usar este último.
 - Toda tabla de negocio lleva `comercioId`, `@@unique([comercioId, id])` y relaciones por `(comercioId, xId)`.
 - Toda ruta declara su acceso con `@Roles(...)` (sesión con contraseña), `@AnySession()` (también con PIN) o `@Public()`. Sin decorador, se rechaza.
 - En producción, web y api tienen que compartir dominio (por ejemplo `app.` y `api.` del mismo): la cookie de refresh es `SameSite=Lax` y no viaja entre dos subdominios de `up.railway.app`.
