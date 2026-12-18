@@ -29,6 +29,7 @@ export function centsToInput(cents: number): string {
 const dateFormat = new Intl.DateTimeFormat('es-AR', {
   dateStyle: 'short',
   timeStyle: 'short',
+  hourCycle: 'h23',
   timeZone: 'America/Argentina/Buenos_Aires',
 });
 

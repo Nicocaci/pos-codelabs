@@ -23,3 +23,32 @@
     @apply bg-tinta font-sans text-bata antialiased;
   }
 }
+
+/* Ticket: en pantalla queda fuera de la vista; al imprimir es lo único que sale. */
+.ticket {
+  position: absolute;
+  top: 0;
+  left: -10000px;
+  background: white;
+  color: black;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    background: white !important;
+  }
+
+  #root {
+    display: none !important;
+  }
+
+  .ticket {
+    position: static;
+  }
+}

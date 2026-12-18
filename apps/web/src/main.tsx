@@ -8,7 +8,13 @@ import './index.css';
 import { SessionProvider } from './auth/SessionProvider';
 import { createRouter } from './router';
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    // Sin conexión, por defecto los pedidos quedan en pausa y un cobro esperaría sin avisar.
+    queries: { networkMode: 'always' },
+    mutations: { networkMode: 'always' },
+  },
+});
 const router = createRouter();
 
 const rootElement = document.getElementById('root');

@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { HomeRedirect, RequireAdmin, RequireSession } from './auth/guards';
 import { AdminLayout } from './routes/admin/AdminLayout';
 import { AumentosPage } from './routes/admin/AumentosPage';
+import { CajasPage } from './routes/admin/CajasPage';
 import { ProveedoresPage, RubrosPage } from './routes/admin/ClasificacionPage';
 import { ComercioPage } from './routes/admin/ComercioPage';
 import { EmpleadosPage } from './routes/admin/EmpleadosPage';
@@ -33,6 +34,7 @@ export const routes: RouteObject[] = [
           { path: 'rubros', element: <RubrosPage /> },
           { path: 'proveedores', element: <ProveedoresPage /> },
           { path: 'empleados', element: <EmpleadosPage /> },
+          { path: 'cajas', element: <CajasPage /> },
           { path: 'sucursales', element: <SucursalesPage /> },
           { path: 'comercio', element: <ComercioPage /> },
         ],

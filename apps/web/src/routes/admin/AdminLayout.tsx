@@ -46,6 +46,9 @@ export function AdminLayout() {
         <NavLink to="/admin/sucursales" className={tabStyles}>
           Sucursales
         </NavLink>
+        <NavLink to="/admin/cajas" className={tabStyles}>
+          Cajas
+        </NavLink>
         {session.user.role === 'DUENO' && (
           <NavLink to="/admin/comercio" className={tabStyles}>
             Comercio

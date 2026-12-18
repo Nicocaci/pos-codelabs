@@ -1,81 +1,117 @@
-import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
+import type { TurnoSummary, Venta } from '@codelabs-pos/shared';
 import { Link } from 'react-router';
-import { SessionInfoSchema, SucursalSchema } from '@codelabs-pos/shared';
-import { canUseAdmin, useSession, useSessionContext } from '../auth/session';
+import { canUseAdmin, useSession } from '../auth/session';
 import { LogoutButton } from '../components/LogoutButton';
 import { PinSwitch } from '../components/PinSwitch';
-import { Button, Card, ErrorText, SelectField } from '../components/ui';
-import { getJson, sendJson } from '../lib/api';
+import { Button, ErrorText } from '../components/ui';
+import { TicketPrinter } from '../pos/TicketPrinter';
+import { AbrirCaja, CajaCerrada, CerrarCaja, ElegirCaja } from '../pos/Turno';
+import { usePosStatus } from '../pos/usePosStatus';
+import { VentasTurno } from '../pos/VentasTurno';
+import { VentaScreen } from '../pos/VentaScreen';
 
-function SucursalSelect() {
+type View = 'venta' | 'ventas' | 'cierre' | 'caja' | 'pin';
+
+function Terminal() {
   const session = useSession();
-  const { setSession } = useSessionContext();
-  const sucursales = useQuery({
-    queryKey: ['sucursales'],
-    queryFn: () => getJson('/sucursales', SucursalSchema.array()),
-  });
-  const mutation = useMutation({
-    mutationFn: (sucursalId: string) =>
-      sendJson('POST', '/auth/sucursal', { sucursalId }, SessionInfoSchema),
-    onSuccess: setSession,
-  });
-  const active = sucursales.data?.filter((sucursal) => sucursal.isActive) ?? [];
-  if (active.length < 2) return null;
+  const { query, setStatus, refresh } = usePosStatus();
+  const [view, setView] = useState<View>('venta');
+  const [closed, setClosed] = useState<TurnoSummary | null>(null);
+  const [toPrint, setToPrint] = useState<Venta | null>(null);
+  const endPrint = useCallback(() => setToPrint(null), []);
+  const status = query.data;
+  const isOpen = Boolean(status?.turno) && !closed;
+
+  const renderView = () => {
+    if (view === 'pin') return <PinSwitch onClose={() => setView('venta')} />;
+    if (closed) return <CajaCerrada turno={closed} onDone={() => setClosed(null)} />;
+    if (!status) return query.error ? <ErrorText error={query.error} /> : <p>Cargando…</p>;
+    if (view === 'caja' || !status.caja) {
+      return (
+        <ElegirCaja
+          status={status}
+          onChosen={(next) => {
+            setStatus(next);
+            setView('venta');
+            void refresh();
+          }}
+        />
+      );
+    }
+    if (!status.turno) return <AbrirCaja cajaName={status.caja.name} onOpened={setStatus} />;
+    if (view === 'ventas') {
+      return <VentasTurno onPrint={setToPrint} onVoided={() => void refresh()} />;
+    }
+    if (view === 'cierre') {
+      return (
+        <CerrarCaja
+          onClosed={(turno) => {
+            setClosed(turno);
+            setView('venta');
+            void refresh();
+          }}
+        />
+      );
+    }
+    return (
+      <VentaScreen status={status} onPrint={setToPrint} onStatusChange={() => void refresh()} />
+    );
+  };
 
   return (
-    <div className="max-w-sm space-y-2">
-      <SelectField
-        label="Sucursal de esta terminal"
-        value={session.sucursal.id}
-        disabled={mutation.isPending}
-        onChange={(event) => mutation.mutate(event.target.value)}
-      >
-        {active.map((sucursal) => (
-          <option key={sucursal.id} value={sucursal.id}>
-            {sucursal.name}
-          </option>
-        ))}
-      </SelectField>
-      <ErrorText error={mutation.error} />
+    <div className="mx-auto flex min-h-full max-w-7xl flex-col gap-4 p-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm text-bata/70">
+            {session.comercio.name} · {session.sucursal.name}
+            {status?.caja && ` · ${status.caja.name}`}
+          </p>
+          <h1 className="text-xl font-bold">Atiende {session.user.name}</h1>
+        </div>
+        <nav className="flex flex-wrap items-center gap-2">
+          {view !== 'venta' && !closed && (
+            <Button onClick={() => setView('venta')}>Volver a vender</Button>
+          )}
+          {isOpen && view === 'venta' && (
+            <>
+              <Button variant="secondary" onClick={() => setView('ventas')}>
+                Ventas
+              </Button>
+              <Button variant="secondary" onClick={() => setView('cierre')}>
+                Cerrar caja
+              </Button>
+            </>
+          )}
+          {view === 'venta' &&
+            !closed &&
+            (session.canChangeSucursal || (status?.cajas.length ?? 0) > 1) && (
+              <Button variant="secondary" onClick={() => setView('caja')}>
+                Cambiar caja
+              </Button>
+            )}
+          <Button variant="secondary" onClick={() => setView('pin')}>
+            Cambiar cajero
+          </Button>
+          <Link
+            to={canUseAdmin(session) ? '/admin' : '/login'}
+            className="flex min-h-12 items-center rounded-xl px-3 underline"
+          >
+            Panel
+          </Link>
+          <LogoutButton />
+        </nav>
+      </header>
+      <main>{renderView()}</main>
+      {toPrint && (
+        <TicketPrinter venta={toPrint} widthMm={status?.ticketWidthMm ?? 80} onDone={endPrint} />
+      )}
     </div>
   );
 }
 
 export function PosPage() {
-  const session = useSession();
-  const [isSwitching, setIsSwitching] = useState(false);
-
-  return (
-    <div className="mx-auto flex min-h-full max-w-5xl flex-col gap-6 p-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-sm text-bata/70">
-            {session.comercio.name} · {session.sucursal.name}
-          </p>
-          <h1 className="text-2xl font-bold">Atiende {session.user.name}</h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => setIsSwitching(true)}>Cambiar cajero</Button>
-          <Link
-            to={canUseAdmin(session) ? '/admin' : '/login'}
-            className="flex min-h-12 items-center rounded-xl px-4 underline"
-          >
-            Panel
-          </Link>
-          <LogoutButton />
-        </div>
-      </header>
-      {isSwitching ? (
-        <PinSwitch onClose={() => setIsSwitching(false)} />
-      ) : (
-        <>
-          {session.canChangeSucursal && <SucursalSelect />}
-          <Card>
-            <p className="py-16 text-center text-bata/70">Acá va a estar la pantalla de venta.</p>
-          </Card>
-        </>
-      )}
-    </div>
-  );
+  const { user, sucursal } = useSession();
+  // Otra persona u otra sucursal arranca con la pantalla limpia. El carrito se conserva.
+  return <Terminal key={`${user.id}/${sucursal.id}`} />;
 }
