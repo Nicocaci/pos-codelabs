@@ -11,7 +11,7 @@ El MVP es la versión mínima que un comercio puede usar todos los días: cargar
 ### Módulos del MVP (en este orden)
 
 - [x] 1. **Base multi-cliente**: comercio, sucursal, usuarios, roles (dueño, encargado, cajero), login y PIN por empleado
-- [ ] 2. **Catálogo**: productos, códigos de barra, rubros, proveedores, importación por Excel y aumentos masivos (por %, rubro o proveedor)
+- [ ] 2. **Catálogo**: productos, códigos de barra, rubros, proveedores, stock por sucursal, importación por Excel y aumentos masivos (por %, rubro o proveedor)
 - [ ] 3. **Punto de venta**: escaneo o búsqueda, carrito, descuentos, medios de pago (efectivo, QR, débito/crédito como registro manual, transferencia) y ticket
 - [ ] 4. **Caja**: apertura, cierre, arqueo, ingresos y retiros de efectivo
 - [ ] 5. **Facturación ARCA**: factura B y C, nota de crédito. Primero en homologación
@@ -62,6 +62,14 @@ packages/
 7. **Una venta requiere una caja abierta** del usuario o de la terminal.
 8. **Zona horaria**: `America/Argentina/Buenos_Aires` para los cierres de caja y los reportes por día. En la base, timestamps en UTC.
 9. **Stock**: puede quedar negativo (el comercio vende igual), pero se marca y se muestra en reportes.
+
+## Catálogo (decisiones)
+
+- **Stock**: cantidad por producto y sucursal, con ajuste manual (motivo obligatorio) y columna opcional en el Excel. Cada cambio deja un movimiento.
+- **IVA**: alícuota por producto, 21 % por defecto.
+- **Costo**: opcional en el producto y en el Excel, para mostrar márgenes más adelante. El cajero nunca lo recibe.
+- **Aumentos masivos**: se calculan sobre el precio de venta, no sobre el costo.
+- El precio es el mismo en todas las sucursales. Todo cambio de precio queda en el historial.
 
 ## Facturación ARCA (ex AFIP)
 
