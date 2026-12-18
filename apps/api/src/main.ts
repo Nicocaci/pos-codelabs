@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { setupApp } from './app.setup';
 import { loadEnv } from './config/env';
 
 async function bootstrap(): Promise<void> {
@@ -11,12 +12,7 @@ async function bootstrap(): Promise<void> {
   const env = loadEnv();
 
   const app = await NestFactory.create(AppModule);
-  if (env.CORS_ORIGIN) {
-    app.enableCors({
-      origin: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()),
-      credentials: true,
-    });
-  }
+  setupApp(app, env);
   app.enableShutdownHooks();
 
   await app.listen(env.PORT);

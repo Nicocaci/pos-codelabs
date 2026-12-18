@@ -5,6 +5,7 @@ export const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   CORS_ORIGIN: z.string().optional(),
+  JWT_SECRET: z.string().min(32, 'Tiene que tener al menos 32 caracteres'),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
