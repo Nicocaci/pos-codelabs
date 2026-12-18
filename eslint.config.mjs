@@ -37,6 +37,24 @@ export default tseslint.config(
     },
   },
   {
+    // Los módulos de negocio usan TenantPrismaService, que filtra por comercio.
+    files: ['apps/api/src/**/*.ts'],
+    ignores: ['apps/api/src/{auth,cli,health,prisma,tenant}/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/prisma/prisma.service'],
+              message: 'Usá TenantPrismaService: PrismaService no filtra por comercio.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['apps/web/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks, 'react-refresh': reactRefresh },
