@@ -3,6 +3,7 @@ import { Injectable, NestMiddleware } from '@nestjs/common';
 
 interface TenantStore {
   comercioId?: string;
+  allowRawSql?: boolean;
 }
 
 /**
@@ -20,6 +21,16 @@ export class TenantContext {
 
   run<T>(comercioId: string, callback: () => Promise<T>): Promise<T> {
     return this.storage.run({ comercioId }, async () => callback());
+  }
+
+  /** Habilita SQL directo solo dentro de `callback`. Uso exclusivo de TenantPrismaService. */
+  runRawSql<T>(callback: () => Promise<T>): Promise<T> {
+    const comercioId = this.getComercioId();
+    return this.storage.run({ comercioId, allowRawSql: true }, async () => await callback());
+  }
+
+  get isRawSqlAllowed(): boolean {
+    return this.storage.getStore()?.allowRawSql === true;
   }
 
   setComercioId(comercioId: string): void {

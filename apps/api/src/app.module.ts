@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module';
+import { CatalogoModule } from './catalogo/catalogo.module';
 import { ComerciosModule } from './comercios/comercios.module';
 import { ConfigModule } from './config/config.module';
 import { HealthModule } from './health/health.module';
@@ -15,6 +16,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
     AuthModule,
     ComerciosModule,
     UsuariosModule,
+    CatalogoModule,
     HealthModule,
   ],
 })
