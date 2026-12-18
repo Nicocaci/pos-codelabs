@@ -10,7 +10,7 @@ El MVP es la versión mínima que un comercio puede usar todos los días: cargar
 
 ### Módulos del MVP (en este orden)
 
-- [ ] 1. **Base multi-cliente**: comercio, sucursal, usuarios, roles (dueño, encargado, cajero), login y PIN por empleado
+- [x] 1. **Base multi-cliente**: comercio, sucursal, usuarios, roles (dueño, encargado, cajero), login y PIN por empleado
 - [ ] 2. **Catálogo**: productos, códigos de barra, rubros, proveedores, importación por Excel y aumentos masivos (por %, rubro o proveedor)
 - [ ] 3. **Punto de venta**: escaneo o búsqueda, carrito, descuentos, medios de pago (efectivo, QR, débito/crédito como registro manual, transferencia) y ticket
 - [ ] 4. **Caja**: apertura, cierre, arqueo, ingresos y retiros de efectivo
@@ -133,8 +133,10 @@ pnpm install          # instala todo y genera el cliente de Prisma (postinstall)
 pnpm db:up            # levanta PostgreSQL 17 en Docker (bases pos_dev y pos_test)
 pnpm db:down          # baja el contenedor (los datos quedan en el volumen)
 pnpm db:migrate       # prisma migrate dev (crear/aplicar migraciones en pos_dev)
-pnpm db:seed          # datos de prueba (vacío por ahora)
+pnpm db:seed          # dos comercios de prueba (dueno@kiosco.test y dueno@almacen.test, clave Demo1234)
 pnpm db:studio        # Prisma Studio
+pnpm comercio:crear --nombre "Kiosco" --dueno "Ana Pérez" --email ana@mail.com   # alta de un comercio
+pnpm dueno:resetear --email ana@mail.com   # contraseña nueva para un dueño
 pnpm dev              # compila shared y levanta api (:3000) + web (:5173) en paralelo
 pnpm build            # build de producción de shared, api y web
 pnpm test             # Vitest (shared, web) + Jest unit y e2e (api, contra pos_test; requiere db:up)
@@ -144,6 +146,14 @@ pnpm format           # Prettier (format:check para verificar)
 ```
 
 Por paquete: `pnpm --filter @codelabs-pos/api <script>` (también `test:unit`, `test:e2e`, `db:generate`, `db:deploy`).
+
+### Aislamiento y acceso (cómo usarlos en cada módulo nuevo)
+
+- Los módulos de negocio usan `TenantPrismaService.db`, que filtra por el comercio de la sesión. `PrismaService` no filtra: solo se usa en auth, health y comandos internos (lo controla ESLint).
+- Ese cliente rechaza SQL directo y escrituras anidadas (`connect`, `create` dentro de otra entidad): cada escritura va por separado, dentro de `db.$transaction` si hace falta.
+- Toda tabla de negocio lleva `comercioId`, `@@unique([comercioId, id])` y relaciones por `(comercioId, xId)`.
+- Toda ruta declara su acceso con `@Roles(...)` (sesión con contraseña), `@AnySession()` (también con PIN) o `@Public()`. Sin decorador, se rechaza.
+- En producción, web y api tienen que compartir dominio (por ejemplo `app.` y `api.` del mismo): la cookie de refresh es `SameSite=Lax` y no viaja entre dos subdominios de `up.railway.app`.
 
 ### Notas técnicas del monorepo
 
