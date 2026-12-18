@@ -195,3 +195,45 @@ export function percentOf(cents: Cents, percent: string | number): Cents {
       : parseScaled(percent, PERCENT_DECIMALS, 'decimal', 'El porcentaje');
   return toSafeCents(divRound(BigInt(cents) * basisPoints, 10_000n));
 }
+
+/** Convierte milésimas a texto canónico, apto para un Decimal: 1500n → "1.5". */
+export function milliToQuantity(milli: bigint): string {
+  const abs = milli < 0n ? -milli : milli;
+  const decimals = (abs % 1000n).toString().padStart(3, '0').replace(/0+$/, '');
+  return `${milli < 0n ? '-' : ''}${abs / 1000n}${decimals ? `.${decimals}` : ''}`;
+}
+
+/** Muestra una cantidad con coma decimal: "1.5" → "1,5". */
+export function formatQuantity(quantity: string | number): string {
+  return milliToQuantity(quantityToMilli(quantity)).replace('.', ',');
+}
+
+function roundToMultiple(cents: bigint, multiple: bigint, mode: 'nearest' | 'up' | 'down'): bigint {
+  if (mode === 'nearest') return divRound(cents, multiple) * multiple;
+  const floor = (cents / multiple) * multiple;
+  return mode === 'down' || floor === cents ? floor : floor + multiple;
+}
+
+/**
+ * Aplica un aumento (o una baja, si es negativo) y redondea al múltiplo pedido.
+ * El redondeo nunca invierte el sentido: un aumento no baja el precio ni una baja lo sube.
+ */
+export function changePriceByPercent(
+  priceCents: Cents,
+  percent: number,
+  roundToCents: Cents | null,
+): Cents {
+  const raw = BigInt(addCents(priceCents, percentOf(priceCents, percent)));
+  if (roundToCents === null || raw === BigInt(priceCents)) return toSafeCents(raw);
+
+  const multiple = BigInt(roundToCents);
+  const nearest = roundToMultiple(raw, multiple, 'nearest');
+  if (percent > 0) {
+    return toSafeCents(
+      nearest > BigInt(priceCents) ? nearest : roundToMultiple(raw, multiple, 'up'),
+    );
+  }
+  const lower = nearest < BigInt(priceCents) ? nearest : roundToMultiple(raw, multiple, 'down');
+  // Con precios chicos el redondeo daría cero: se deja el valor sin redondear.
+  return toSafeCents(lower > 0n ? lower : raw);
+}
