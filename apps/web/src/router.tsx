@@ -1,8 +1,13 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { HomeRedirect, RequireAdmin, RequireSession } from './auth/guards';
 import { AdminLayout } from './routes/admin/AdminLayout';
+import { AumentosPage } from './routes/admin/AumentosPage';
+import { ProveedoresPage, RubrosPage } from './routes/admin/ClasificacionPage';
 import { ComercioPage } from './routes/admin/ComercioPage';
 import { EmpleadosPage } from './routes/admin/EmpleadosPage';
+import { ImportarPage } from './routes/admin/ImportarPage';
+import { ProductoPage } from './routes/admin/ProductoPage';
+import { ProductosPage } from './routes/admin/ProductosPage';
 import { SucursalesPage } from './routes/admin/SucursalesPage';
 import { HealthPage } from './routes/HealthPage';
 import { LoginPage } from './routes/LoginPage';
@@ -20,7 +25,13 @@ export const routes: RouteObject[] = [
         path: '/admin',
         element: <AdminLayout />,
         children: [
-          { index: true, element: <Navigate to="/admin/empleados" replace /> },
+          { index: true, element: <Navigate to="/admin/productos" replace /> },
+          { path: 'productos', element: <ProductosPage /> },
+          { path: 'productos/:id', element: <ProductoPage /> },
+          { path: 'aumentos', element: <AumentosPage /> },
+          { path: 'importar', element: <ImportarPage /> },
+          { path: 'rubros', element: <RubrosPage /> },
+          { path: 'proveedores', element: <ProveedoresPage /> },
           { path: 'empleados', element: <EmpleadosPage /> },
           { path: 'sucursales', element: <SucursalesPage /> },
           { path: 'comercio', element: <ComercioPage /> },

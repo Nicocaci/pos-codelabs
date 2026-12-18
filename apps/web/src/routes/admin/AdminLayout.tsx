@@ -25,6 +25,21 @@ export function AdminLayout() {
         </div>
       </header>
       <nav className="flex flex-wrap gap-2">
+        <NavLink to="/admin/productos" className={tabStyles}>
+          Productos
+        </NavLink>
+        <NavLink to="/admin/aumentos" className={tabStyles}>
+          Aumentos
+        </NavLink>
+        <NavLink to="/admin/importar" className={tabStyles}>
+          Importar
+        </NavLink>
+        <NavLink to="/admin/rubros" className={tabStyles}>
+          Rubros
+        </NavLink>
+        <NavLink to="/admin/proveedores" className={tabStyles}>
+          Proveedores
+        </NavLink>
         <NavLink to="/admin/empleados" className={tabStyles}>
           Empleados
         </NavLink>

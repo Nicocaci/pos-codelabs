@@ -120,6 +120,11 @@ export async function sendJson<T>(
   return schema.parse(await (await request(path, method, body)).json());
 }
 
+/** Para respuestas sin contenido. */
+export async function postJson(path: string, body: unknown): Promise<void> {
+  await request(path, 'POST', body);
+}
+
 export async function putJson(path: string, body: unknown): Promise<void> {
   await request(path, 'PUT', body);
 }

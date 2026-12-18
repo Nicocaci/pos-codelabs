@@ -38,7 +38,7 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           // La api nunca se cachea: los datos de venta tienen que ser siempre los del servidor.
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /\.xlsx$/],
         },
       }),
     ],
