@@ -70,7 +70,12 @@ describe('Panel: comercio, sucursales y usuarios (e2e)', () => {
   describe('otro comercio', () => {
     it('no aparece en los listados', async () => {
       const comercio = await call(dueno, 'get', '/comercio').expect(200);
-      expect(comercio.body).toEqual({ id: a.comercio.id, name: a.comercio.name });
+      expect(comercio.body).toEqual({
+        id: a.comercio.id,
+        name: a.comercio.name,
+        ticketWidthMm: 80,
+        cashierDiscountPercent: 10,
+      });
       const sucursales = await call(dueno, 'get', '/sucursales').expect(200);
       expect((sucursales.body as Sucursal[]).map((s) => s.id)).toEqual([a.sucursal.id]);
       const usuarios = await call(dueno, 'get', '/usuarios').expect(200);

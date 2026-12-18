@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { milliToQuantity, quantityToMilli } from '../money.js';
-import { IdSchema, NameSchema } from './common.js';
+import { hasTwoDecimals, IdSchema, NameSchema } from './common.js';
 
 /** Tope de precios y costos: $ 20.000.000. */
 export const MAX_PRICE_CENTS = 2_000_000_000;
@@ -165,7 +165,7 @@ export const StockSucursalSchema = z.object({
 export const MovimientoStockSchema = z.object({
   id: IdSchema,
   sucursalName: z.string(),
-  type: z.enum(['AJUSTE', 'IMPORTACION']),
+  type: z.enum(['AJUSTE', 'IMPORTACION', 'VENTA', 'ANULACION']),
   reason: z.string(),
   delta: z.string(),
   balance: z.string(),
@@ -200,9 +200,7 @@ export const PriceChangePreviewSchema = z.object({
     .min(-90, 'La baja máxima es 90 %')
     .max(500, 'El aumento máximo es 500 %')
     .refine((value) => value !== 0, 'El porcentaje no puede ser cero')
-    .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6, {
-      message: 'El porcentaje admite hasta 2 decimales',
-    }),
+    .refine(hasTwoDecimals, 'El porcentaje admite hasta 2 decimales'),
   rubroId: IdSchema.nullable().default(null),
   proveedorId: IdSchema.nullable().default(null),
   roundToCents: z

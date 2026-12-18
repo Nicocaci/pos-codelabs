@@ -74,7 +74,7 @@ export class AuthService {
       where: { id: sucursalId, isActive: true },
     });
     if (!sucursal) throw new NotFoundException('No encontramos esa sucursal.');
-    return this.sessions.update(session.id, { sucursalId });
+    return this.sessions.update(session.id, { sucursalId, cajaId: null });
   }
 
   private pinUsersWhere(session: ActiveSession) {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  hasTwoDecimals,
   EmailSchema,
   IdSchema,
   NameSchema,
@@ -8,10 +9,28 @@ import {
   RolSchema,
 } from './common.js';
 
-export const ComercioSchema = z.object({ id: IdSchema, name: z.string() });
+const TicketWidthSchema = z.union([z.literal(58), z.literal(80)], 'Elegí 58 u 80 mm');
+
+export const ComercioSchema = z.object({
+  id: IdSchema,
+  name: z.string(),
+  ticketWidthMm: TicketWidthSchema,
+  /** Tope de descuento del cajero, en porcentaje. */
+  cashierDiscountPercent: z.number(),
+});
 export type Comercio = z.infer<typeof ComercioSchema>;
 
-export const UpdateComercioSchema = z.object({ name: NameSchema });
+export const UpdateComercioSchema = z
+  .object({
+    name: NameSchema,
+    ticketWidthMm: TicketWidthSchema,
+    cashierDiscountPercent: z
+      .number('Ingresá un porcentaje')
+      .min(0, 'El tope no puede ser negativo')
+      .max(100, 'El tope máximo es 100 %')
+      .refine(hasTwoDecimals, 'El porcentaje admite hasta 2 decimales'),
+  })
+  .partial();
 export type UpdateComercio = z.infer<typeof UpdateComercioSchema>;
 
 /** Alta interna de Codelabs (comando o seed). No hay endpoint público. */

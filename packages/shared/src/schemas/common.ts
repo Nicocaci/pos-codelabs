@@ -25,3 +25,6 @@ export const PinSchema = z
 
 export const RolSchema = z.enum(['DUENO', 'ENCARGADO', 'CAJERO']);
 export type Rol = z.infer<typeof RolSchema>;
+
+export const hasTwoDecimals = (value: number) =>
+  Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;

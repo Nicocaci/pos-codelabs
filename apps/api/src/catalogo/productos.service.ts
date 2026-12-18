@@ -118,6 +118,15 @@ export class ProductosService {
     return toPosProducto(row);
   }
 
+  /** Datos vigentes de un carrito. Los que faltan en la respuesta ya no se venden. */
+  async findByIds(session: ActiveSession, ids: string[]): Promise<PosProducto[]> {
+    const rows = await this.tenant.db.producto.findMany({
+      where: { id: { in: ids }, isActive: true },
+      include: includeFor(session),
+    });
+    return rows.map(toPosProducto);
+  }
+
   async get(session: ActiveSession, id: string): Promise<Producto> {
     const row = await this.tenant.db.producto.findUnique({
       where: { id },

@@ -150,7 +150,12 @@ export class SessionsService {
 
   update(
     id: string,
-    data: { currentUserId?: string; isPinMode?: boolean; sucursalId?: string },
+    data: {
+      currentUserId?: string;
+      isPinMode?: boolean;
+      sucursalId?: string;
+      cajaId?: string | null;
+    },
   ): Promise<ActiveSession> {
     return this.prisma.sesion.update({ where: { id }, data, include });
   }

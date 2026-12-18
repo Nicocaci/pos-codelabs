@@ -30,7 +30,17 @@ model Comercio {
   // Sube con cada escritura del catálogo: detecta vistas previas desactualizadas.
   catalogVersion Int @default(0) @map("catalog_version")
 
+  ticketWidthMm       Int @default(80) @map("ticket_width_mm")
+  // Tope de descuento del cajero, en centésimos de punto: 1000 = 10 %.
+  cashierDiscountRate Int @default(1000) @map("cashier_discount_rate")
+
   sucursales       Sucursal[]
+  cajas            Caja[]
+  turnosCaja       TurnoCaja[]
+  ventas           Venta[]
+  ventaItems       VentaItem[]
+  ventaPagos       VentaPago[]
+  movimientosCaja  MovimientoCaja[]
   usuarios         Usuario[]
   sesiones         Sesion[]
   rubros           Rubro[]
@@ -55,11 +65,17 @@ model Sucursal {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  // Último número de venta usado: se incrementa dentro de la transacción de la venta.
+  lastSaleNumber Int @default(0) @map("last_sale_number")
+
   comercio         Comercio          @relation(fields: [comercioId], references: [id], onDelete: Restrict)
   usuarios         Usuario[]
   sesiones         Sesion[]
   stocks           Stock[]
   movimientosStock MovimientoStock[]
+  cajas            Caja[]
+  turnosCaja       TurnoCaja[]
+  ventas           Venta[]
 
   @@unique([comercioId, id])
   @@unique([comercioId, name])
@@ -94,6 +110,11 @@ model Usuario {
   sesionesActuales Sesion[]          @relation("currentUser")
   cambiosPrecio    CambioPrecio[]
   movimientosStock MovimientoStock[]
+  turnosAbiertos   TurnoCaja[]       @relation("turnoOpenedBy")
+  turnosCerrados   TurnoCaja[]       @relation("turnoClosedBy")
+  ventas           Venta[]           @relation("ventaUsuario")
+  ventasAnuladas   Venta[]           @relation("ventaVoidedBy")
+  movimientosCaja  MovimientoCaja[]
 
   @@unique([comercioId, id])
   @@map("usuarios")
@@ -106,6 +127,8 @@ model Sesion {
   sucursalId    String  @map("sucursal_id") @db.Uuid
   openedById    String  @map("opened_by_id") @db.Uuid
   currentUserId String  @map("current_user_id") @db.Uuid
+  // Caja física de esta terminal. Vacía si todavía no se eligió.
+  cajaId        String? @map("caja_id") @db.Uuid
   // Desde que se cambia de cajero con PIN, la sesión solo sirve para el POS.
   isPinMode     Boolean @default(false) @map("is_pin_mode")
 
@@ -119,6 +142,7 @@ model Sesion {
 
   comercio    Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
   sucursal    Sucursal @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
+  caja        Caja?    @relation(fields: [comercioId, cajaId], references: [comercioId, id], onDelete: Restrict)
   openedBy    Usuario  @relation("openedBy", fields: [comercioId, openedById], references: [comercioId, id], onDelete: Restrict)
   currentUser Usuario  @relation("currentUser", fields: [comercioId, currentUserId], references: [comercioId, id], onDelete: Restrict)
 
@@ -181,6 +205,7 @@ model Producto {
   cambiosPrecio    CambioPrecio[]
   stocks           Stock[]
   movimientosStock MovimientoStock[]
+  ventaItems       VentaItem[]
 
   @@unique([comercioId, id])
   @@index([comercioId, isActive, searchName])
@@ -248,6 +273,8 @@ model Stock {
 enum TipoMovimientoStock {
   AJUSTE
   IMPORTACION
+  VENTA
+  ANULACION
 
   @@map("tipo_movimiento_stock")
 }
@@ -272,4 +299,173 @@ model MovimientoStock {
 
   @@index([comercioId, productoId, createdAt])
   @@map("movimientos_stock")
+}
+
+// Cajón físico de una sucursal.
+model Caja {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  comercioId String  @map("comercio_id") @db.Uuid
+  sucursalId String  @map("sucursal_id") @db.Uuid
+  name       String
+  isActive   Boolean @default(true) @map("is_active")
+
+  comercio Comercio    @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  sucursal Sucursal    @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
+  turnos   TurnoCaja[]
+  sesiones Sesion[]
+
+  @@unique([comercioId, id])
+  @@unique([comercioId, sucursalId, name])
+  @@map("cajas")
+}
+
+// Los totales van en BigInt: un turno largo puede superar el máximo de Int.
+// La migración suma un índice único parcial: un solo turno abierto por caja.
+model TurnoCaja {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  comercioId        String    @map("comercio_id") @db.Uuid
+  sucursalId        String    @map("sucursal_id") @db.Uuid
+  cajaId            String    @map("caja_id") @db.Uuid
+  openedById        String    @map("opened_by_id") @db.Uuid
+  openedAt          DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
+  initialCashCents  BigInt    @map("initial_cash_cents")
+  closedById        String?   @map("closed_by_id") @db.Uuid
+  closedAt          DateTime? @map("closed_at") @db.Timestamptz(3)
+  expectedCashCents BigInt?   @map("expected_cash_cents")
+  countedCashCents  BigInt?   @map("counted_cash_cents")
+
+  comercio    Comercio         @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  sucursal    Sucursal         @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
+  caja        Caja             @relation(fields: [comercioId, cajaId], references: [comercioId, id], onDelete: Restrict)
+  openedBy    Usuario          @relation("turnoOpenedBy", fields: [comercioId, openedById], references: [comercioId, id], onDelete: Restrict)
+  closedBy    Usuario?         @relation("turnoClosedBy", fields: [comercioId, closedById], references: [comercioId, id], onDelete: Restrict)
+  ventas      Venta[]
+  movimientos MovimientoCaja[]
+
+  @@unique([comercioId, id])
+  @@index([comercioId, cajaId, openedAt])
+  @@map("turnos_caja")
+}
+
+enum MedioPago {
+  EFECTIVO
+  QR
+  DEBITO
+  CREDITO
+  TRANSFERENCIA
+
+  @@map("medio_pago")
+}
+
+enum EstadoVenta {
+  CONFIRMADA
+  ANULADA
+
+  @@map("estado_venta")
+}
+
+model Venta {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  comercioId    String      @map("comercio_id") @db.Uuid
+  sucursalId    String      @map("sucursal_id") @db.Uuid
+  turnoId       String      @map("turno_id") @db.Uuid
+  usuarioId     String      @map("usuario_id") @db.Uuid
+  // Lo genera la pantalla por cada cobro: repetirlo no crea otra venta.
+  requestId     String      @map("request_id") @db.Uuid
+  number        Int
+  status        EstadoVenta @default(CONFIRMADA)
+  // Suma de los ítems, ya con sus descuentos.
+  subtotalCents Int         @map("subtotal_cents")
+  // Descuento sobre el total de la venta.
+  discountCents Int         @map("discount_cents")
+  totalCents    Int         @map("total_cents")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  voidedAt      DateTime?   @map("voided_at") @db.Timestamptz(3)
+  voidedById    String?     @map("voided_by_id") @db.Uuid
+  voidReason    String?     @map("void_reason")
+
+  comercio    Comercio         @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  sucursal    Sucursal         @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
+  turno       TurnoCaja        @relation(fields: [comercioId, turnoId], references: [comercioId, id], onDelete: Restrict)
+  usuario     Usuario          @relation("ventaUsuario", fields: [comercioId, usuarioId], references: [comercioId, id], onDelete: Restrict)
+  voidedBy    Usuario?         @relation("ventaVoidedBy", fields: [comercioId, voidedById], references: [comercioId, id], onDelete: Restrict)
+  items       VentaItem[]
+  pagos       VentaPago[]
+  movimientos MovimientoCaja[]
+
+  @@unique([comercioId, id])
+  @@unique([comercioId, requestId])
+  @@unique([comercioId, sucursalId, number])
+  @@index([comercioId, turnoId, number])
+  @@index([comercioId, createdAt])
+  @@map("ventas")
+}
+
+// Copia los datos del producto al momento de la venta.
+model VentaItem {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  comercioId     String  @map("comercio_id") @db.Uuid
+  ventaId        String  @map("venta_id") @db.Uuid
+  productoId     String  @map("producto_id") @db.Uuid
+  position       Int
+  name           String
+  quantity       Decimal @db.Decimal(12, 3)
+  unitPriceCents Int     @map("unit_price_cents")
+  costCents      Int?    @map("cost_cents")
+  ivaRate        Int     @map("iva_rate")
+  discountCents  Int     @map("discount_cents")
+  totalCents     Int     @map("total_cents")
+
+  comercio Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  venta    Venta    @relation(fields: [comercioId, ventaId], references: [comercioId, id], onDelete: Restrict)
+  producto Producto @relation(fields: [comercioId, productoId], references: [comercioId, id], onDelete: Restrict)
+
+  @@unique([comercioId, ventaId, position])
+  @@index([comercioId, productoId])
+  @@map("venta_items")
+}
+
+model VentaPago {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  comercioId    String    @map("comercio_id") @db.Uuid
+  ventaId       String    @map("venta_id") @db.Uuid
+  method        MedioPago
+  // Lo que entra por la venta, sin el vuelto.
+  amountCents   Int       @map("amount_cents")
+  // Lo que entregó el cliente: solo difiere en efectivo.
+  receivedCents Int       @map("received_cents")
+
+  comercio Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  venta    Venta    @relation(fields: [comercioId, ventaId], references: [comercioId, id], onDelete: Restrict)
+
+  @@unique([comercioId, ventaId, method])
+  @@map("venta_pagos")
+}
+
+enum TipoMovimientoCaja {
+  VENTA
+  ANULACION
+
+  @@map("tipo_movimiento_caja")
+}
+
+// Importe con signo: las anulaciones restan.
+model MovimientoCaja {
+  id          String             @id @default(uuid(7)) @db.Uuid
+  comercioId  String             @map("comercio_id") @db.Uuid
+  turnoId     String             @map("turno_id") @db.Uuid
+  ventaId     String?            @map("venta_id") @db.Uuid
+  usuarioId   String             @map("usuario_id") @db.Uuid
+  type        TipoMovimientoCaja
+  method      MedioPago
+  amountCents BigInt             @map("amount_cents")
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  comercio Comercio  @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  turno    TurnoCaja @relation(fields: [comercioId, turnoId], references: [comercioId, id], onDelete: Restrict)
+  venta    Venta?    @relation(fields: [comercioId, ventaId], references: [comercioId, id], onDelete: Restrict)
+  usuario  Usuario   @relation(fields: [comercioId, usuarioId], references: [comercioId, id], onDelete: Restrict)
+
+  @@index([comercioId, turnoId, method])
+  @@map("movimientos_caja")
 }

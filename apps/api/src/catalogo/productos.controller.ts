@@ -8,6 +8,7 @@ import {
   PosSearchSchema,
   PriceChangeApplySchema,
   PriceChangePreviewSchema,
+  ProductoIdsSchema,
   ProductoQuerySchema,
   UpdateProductoSchema,
   type AdjustStock,
@@ -52,7 +53,7 @@ export class ProductosController {
     return this.productos.list(session, query);
   }
 
-  // Las dos búsquedas del POS no devuelven el costo: las usa el cajero.
+  // Las búsquedas del POS no devuelven el costo: las usa el cajero.
   @AnySession()
   @Get('buscar')
   search(
@@ -69,6 +70,15 @@ export class ProductosController {
     @Param('code', new ZodPipe(CodeSchema)) code: string,
   ): Promise<PosProducto> {
     return this.productos.findByCode(session, code);
+  }
+
+  @AnySession()
+  @Get('carrito')
+  findByIds(
+    @CurrentSession() session: ActiveSession,
+    @Query(new ZodPipe(ProductoIdsSchema)) { ids }: { ids: string[] },
+  ): Promise<PosProducto[]> {
+    return this.productos.findByIds(session, ids);
   }
 
   @Get(':id')

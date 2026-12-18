@@ -22,8 +22,10 @@ export class StockService {
   /** Cambia el stock de varios productos y deja un movimiento por cada diferencia. */
   async change(tx: TenantTx, session: ActiveSession, change: StockChange): Promise<void> {
     const { comercioId, currentUserId: usuarioId } = session;
-    const { sucursalId, mode, type, reason, items } = change;
-    if (items.length === 0) return;
+    const { sucursalId, mode, type, reason } = change;
+    if (change.items.length === 0) return;
+    // Siempre en el mismo orden: así dos operaciones no se esperan una a la otra.
+    const items = change.items.toSorted((x, y) => x.productoId.localeCompare(y.productoId));
 
     await tx.stock.createMany({
       data: items.map(({ productoId }) => ({ comercioId, sucursalId, productoId })),

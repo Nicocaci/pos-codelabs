@@ -26,5 +26,6 @@ import { SessionsService } from './sessions.service';
     AttemptsService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
+  exports: [SessionsService],
 })
 export class AuthModule {}
