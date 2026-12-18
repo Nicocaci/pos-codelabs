@@ -1,5 +1,7 @@
+export * from './dates.js';
 export * from './money.js';
 export * from './schemas/auth.js';
+export * from './schemas/caja.js';
 export * from './schemas/catalogo.js';
 export * from './schemas/ventas.js';
 export * from './schemas/comercio.js';

@@ -3,8 +3,8 @@ import { quantityToMilli } from '../money.js';
 import { MAX_PRICE_CENTS, QuantitySchema } from './catalogo.js';
 import { hasTwoDecimals, IdSchema, NameSchema } from './common.js';
 
-/** Tope del efectivo inicial y contado: $ 10.000.000.000. */
-const CashSchema = z
+/** Para importes de caja. Tope: $ 10.000.000.000. */
+export const CashSchema = z
   .int('Ingresá un importe')
   .min(0, 'El importe no puede ser negativo')
   .max(1_000_000_000_000, 'El importe es demasiado alto');
@@ -59,25 +59,6 @@ export type PosStatus = z.infer<typeof PosStatusSchema>;
 
 export const OpenTurnoSchema = z.object({ initialCashCents: CashSchema });
 export type OpenTurno = z.infer<typeof OpenTurnoSchema>;
-export const CloseTurnoSchema = z.object({ turnoId: IdSchema, countedCashCents: CashSchema });
-export type CloseTurno = z.infer<typeof CloseTurnoSchema>;
-
-export const TurnoSummarySchema = z.object({
-  id: IdSchema,
-  cajaName: z.string(),
-  openedAt: z.iso.datetime(),
-  openedByName: z.string(),
-  closedAt: z.iso.datetime().nullable(),
-  closedByName: z.string().nullable(),
-  initialCashCents: z.int(),
-  /** Efectivo inicial más el cobrado, menos el de las ventas anuladas. */
-  expectedCashCents: z.int(),
-  countedCashCents: z.int().nullable(),
-  salesCount: z.int(),
-  voidedCount: z.int(),
-  totals: z.array(z.object({ method: MedioPagoSchema, amountCents: z.int() })),
-});
-export type TurnoSummary = z.infer<typeof TurnoSummarySchema>;
 
 // Ventas
 
@@ -142,14 +123,14 @@ export const CreateVentaSchema = z.object({
 export type CreateVenta = z.infer<typeof CreateVentaSchema>;
 export type CreateVentaInput = z.input<typeof CreateVentaSchema>;
 
-export const VoidVentaSchema = z.object({
-  reason: z
-    .string('Ingresá el motivo')
-    .trim()
-    .min(1, 'Ingresá el motivo')
-    .max(160, 'El motivo admite hasta 160 caracteres'),
-});
-export type VoidVenta = z.infer<typeof VoidVentaSchema>;
+export const ReasonSchema = z
+  .string('Ingresá el motivo')
+  .trim()
+  .min(1, 'Ingresá el motivo')
+  .max(160, 'El motivo admite hasta 160 caracteres');
+/** Para anular una venta o un movimiento de caja. */
+export const VoidSchema = z.object({ reason: ReasonSchema });
+export type Void = z.infer<typeof VoidSchema>;
 
 const PaymentSchema = z.object({
   method: MedioPagoSchema,

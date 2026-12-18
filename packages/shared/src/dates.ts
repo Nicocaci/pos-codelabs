@@ -1,0 +1,15 @@
+/** Zona horaria de los cierres y reportes por día. La base guarda UTC. */
+export const TIME_ZONE = 'America/Argentina/Buenos_Aires';
+
+const offsetFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: TIME_ZONE,
+  timeZoneName: 'longOffset',
+});
+
+/** Primer instante de un día ("2026-12-18") en Argentina; `addDays` corre el día. */
+export function startOfDay(day: string, addDays = 0): Date {
+  const noon = new Date(`${day}T12:00:00Z`);
+  noon.setUTCDate(noon.getUTCDate() + addDays);
+  const name = offsetFormat.formatToParts(noon).find(({ type }) => type === 'timeZoneName');
+  return new Date(`${noon.toISOString().slice(0, 10)}T00:00:00${name?.value.slice(3) || '+00:00'}`);
+}

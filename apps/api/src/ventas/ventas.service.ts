@@ -27,7 +27,7 @@ const PAGE_SIZE = 50;
 /** Las ventas de una misma sucursal se guardan de a una: con varias cajas hay que esperar. */
 const TRANSACTION = { maxWait: 10_000, timeout: 20_000 };
 
-const summaryInclude = {
+export const summaryInclude = {
   usuario: true,
   voidedBy: true,
   pagos: { orderBy: { method: 'asc' } },
@@ -40,7 +40,7 @@ const detailInclude = {
 
 type SummaryRow = Prisma.VentaGetPayload<{ include: typeof summaryInclude }>;
 
-function toSummary(row: SummaryRow): VentaSummary {
+export function toSummary(row: SummaryRow): VentaSummary {
   return {
     id: row.id,
     number: row.number,

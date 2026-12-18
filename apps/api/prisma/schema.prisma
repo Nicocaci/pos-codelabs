@@ -41,6 +41,7 @@ model Comercio {
   ventaItems       VentaItem[]
   ventaPagos       VentaPago[]
   movimientosCaja  MovimientoCaja[]
+  arqueos          Arqueo[]
   usuarios         Usuario[]
   sesiones         Sesion[]
   rubros           Rubro[]
@@ -115,6 +116,7 @@ model Usuario {
   ventas           Venta[]           @relation("ventaUsuario")
   ventasAnuladas   Venta[]           @relation("ventaVoidedBy")
   movimientosCaja  MovimientoCaja[]
+  arqueos          Arqueo[]
 
   @@unique([comercioId, id])
   @@map("usuarios")
@@ -333,6 +335,7 @@ model TurnoCaja {
   closedAt          DateTime? @map("closed_at") @db.Timestamptz(3)
   expectedCashCents BigInt?   @map("expected_cash_cents")
   countedCashCents  BigInt?   @map("counted_cash_cents")
+  closingNote       String?   @map("closing_note")
 
   comercio    Comercio         @relation(fields: [comercioId], references: [id], onDelete: Restrict)
   sucursal    Sucursal         @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
@@ -341,9 +344,11 @@ model TurnoCaja {
   closedBy    Usuario?         @relation("turnoClosedBy", fields: [comercioId, closedById], references: [comercioId, id], onDelete: Restrict)
   ventas      Venta[]
   movimientos MovimientoCaja[]
+  arqueos     Arqueo[]
 
   @@unique([comercioId, id])
   @@index([comercioId, cajaId, openedAt])
+  @@index([comercioId, closedAt])
   @@map("turnos_caja")
 }
 
@@ -445,11 +450,14 @@ model VentaPago {
 enum TipoMovimientoCaja {
   VENTA
   ANULACION
+  INGRESO
+  RETIRO
 
   @@map("tipo_movimiento_caja")
 }
 
-// Importe con signo: las anulaciones restan.
+// Importe con signo: los retiros restan y cada anulación es el movimiento inverso.
+// Con venta: es de una venta. Sin venta: es un ingreso o retiro de efectivo, o su anulación.
 model MovimientoCaja {
   id          String             @id @default(uuid(7)) @db.Uuid
   comercioId  String             @map("comercio_id") @db.Uuid
@@ -459,6 +467,11 @@ model MovimientoCaja {
   type        TipoMovimientoCaja
   method      MedioPago
   amountCents BigInt             @map("amount_cents")
+  reason      String?
+  // Lo genera la pantalla por cada ingreso o retiro: repetirlo no crea otro.
+  requestId   String?            @map("request_id") @db.Uuid
+  // Ingreso o retiro que anula este movimiento.
+  voidsId     String?            @map("voids_id") @db.Uuid
   createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
   comercio Comercio  @relation(fields: [comercioId], references: [id], onDelete: Restrict)
@@ -466,6 +479,41 @@ model MovimientoCaja {
   venta    Venta?    @relation(fields: [comercioId, ventaId], references: [comercioId, id], onDelete: Restrict)
   usuario  Usuario   @relation(fields: [comercioId, usuarioId], references: [comercioId, id], onDelete: Restrict)
 
+  voids    MovimientoCaja? @relation("movimientoAnulado", fields: [comercioId, voidsId], references: [comercioId, id], onDelete: Restrict)
+  voidedBy MovimientoCaja? @relation("movimientoAnulado")
+
+  @@unique([comercioId, id])
+  @@unique([comercioId, requestId])
+  @@unique([comercioId, voidsId])
   @@index([comercioId, turnoId, method])
   @@map("movimientos_caja")
+}
+
+enum TipoArqueo {
+  PARCIAL
+  CIERRE
+
+  @@map("tipo_arqueo")
+}
+
+// Conteo del efectivo del cajón.
+model Arqueo {
+  id                String     @id @default(uuid(7)) @db.Uuid
+  comercioId        String     @map("comercio_id") @db.Uuid
+  turnoId           String     @map("turno_id") @db.Uuid
+  usuarioId         String     @map("usuario_id") @db.Uuid
+  type              TipoArqueo
+  countedCashCents  BigInt     @map("counted_cash_cents")
+  expectedCashCents BigInt     @map("expected_cash_cents")
+  // [{ value, count }]; vacío si se escribió solo el total.
+  bills             Json?
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  comercio Comercio  @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  turno    TurnoCaja @relation(fields: [comercioId, turnoId], references: [comercioId, id], onDelete: Restrict)
+  usuario  Usuario   @relation(fields: [comercioId, usuarioId], references: [comercioId, id], onDelete: Restrict)
+
+  @@unique([comercioId, id])
+  @@index([comercioId, turnoId])
+  @@map("arqueos")
 }

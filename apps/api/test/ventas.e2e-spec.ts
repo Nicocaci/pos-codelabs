@@ -58,7 +58,7 @@ describe('Ventas y caja (e2e)', () => {
     (await call(bearer, 'get', '/pos/estado').expect(200)).body as PosStatus;
   const open = async (bearer = cajero, initialCashCents = 500000) =>
     (await call(bearer, 'post', '/turnos', { initialCashCents }).expect(201)).body as PosStatus;
-  const summary = async (bearer = cajero) =>
+  const summary = async (bearer = dueno) =>
     (await call(bearer, 'get', '/turnos/actual').expect(200)).body as TurnoSummary;
   const stockOf = async (id: string, bearer = dueno) =>
     (await call(bearer, 'get', `/productos/${id}/stock`).expect(200)).body as StockDetail;
@@ -424,7 +424,7 @@ describe('Ventas y caja (e2e)', () => {
       for (const { id } of productos) {
         expect((await stockOf(id)).sucursales[0]?.quantity).toBe('-20');
       }
-      expect((await summary()).salesCount).toBe(10);
+      expect((await summary(cajero)).salesCount).toBe(10);
     });
 
     it('cerrar mientras se vende no deja ventas fuera del cierre', async () => {
