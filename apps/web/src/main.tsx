@@ -5,9 +5,11 @@ import { RouterProvider } from 'react-router';
 import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/jetbrains-mono';
 import './index.css';
-import { router } from './router';
+import { SessionProvider } from './auth/SessionProvider';
+import { createRouter } from './router';
 
 const queryClient = new QueryClient();
+const router = createRouter();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No se encontró el elemento #root');
@@ -15,7 +17,9 @@ if (!rootElement) throw new Error('No se encontró el elemento #root');
 createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <SessionProvider>
+        <RouterProvider router={router} />
+      </SessionProvider>
     </QueryClientProvider>
   </StrictMode>,
 );
