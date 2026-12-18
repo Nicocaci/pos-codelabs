@@ -254,6 +254,16 @@ describe('Catálogo (e2e)', () => {
       );
     });
 
+    it('el POS sin texto lista los productos activos por nombre', async () => {
+      await addProducto({ name: 'Yerba' });
+      await addProducto({ name: 'Agua' });
+      const { id } = await addProducto({ name: 'Coca' });
+      await addProducto({ name: 'Ajeno' }, duenoB);
+      await call(dueno, 'patch', `/productos/${id}`, { isActive: false }).expect(200);
+      const response = await call(cajero, 'get', '/productos/buscar').expect(200);
+      expect((response.body as PosProducto[]).map(({ name }) => name)).toEqual(['Agua', 'Yerba']);
+    });
+
     it('un producto inactivo no se encuentra por código', async () => {
       const { id } = await addProducto({ codes: ['1'] });
       await call(dueno, 'patch', `/productos/${id}`, { isActive: false }).expect(200);

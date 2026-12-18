@@ -145,7 +145,8 @@ export const ProductoQuerySchema = z.object({
 });
 export type ProductoQuery = z.infer<typeof ProductoQuerySchema>;
 
-export const PosSearchSchema = z.object({ q: SearchSchema.min(1, 'Escribí algo para buscar') });
+/** Sin texto devuelve los primeros productos por nombre. */
+export const PosSearchSchema = z.object({ q: SearchSchema.default('') });
 
 export const CambioPrecioSchema = z.object({
   id: IdSchema,

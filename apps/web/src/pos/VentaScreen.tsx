@@ -88,10 +88,13 @@ function QuantityInput({
 
 export function VentaScreen({
   status,
+  startsBrowsing,
   onPrint,
   onStatusChange,
 }: {
   status: PosStatus;
+  /** Arranca con la lista de productos abierta: se llegó con F2 desde otra pantalla. */
+  startsBrowsing: boolean;
   onPrint: (venta: Venta) => void;
   /** La api rechazó algo que dependía de la caja o de los precios: hay que volver a consultar. */
   onStatusChange: () => void;
@@ -100,6 +103,9 @@ export function VentaScreen({
   const [cart, setCart] = useCart(comercio.id);
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
+  const [isBrowsing, setIsBrowsing] = useState(startsBrowsing);
+  // Resultado marcado con las flechas; -1: ninguno.
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [notice, setNotice] = useState<string | null>(null);
   const [mode, setMode] = useState<'sale' | 'discount' | 'cancel'>('sale');
   const [lastSale, setLastSale] = useState<Venta | null>(null);
@@ -116,18 +122,31 @@ export function VentaScreen({
     const timer = setTimeout(() => setQuery(text.trim()), 250);
     return () => clearTimeout(timer);
   }, [text]);
-  const isSearching = query.length >= 2 && text.trim() === query;
+  const isSearching = (isBrowsing || query.length >= 2) && text.trim() === query;
   const results = useQuery({
     queryKey: ['pos', 'buscar', query],
     queryFn: () => searchProductos(query),
     enabled: isSearching,
   });
 
+  const closeResults = () => {
+    setText('');
+    setIsBrowsing(false);
+    setActiveIndex(-1);
+  };
+
   const add = (producto: PosProducto) => {
+    setIsBrowsing(false);
     setCart((current) => (current.pending ? current : addProducto(current, producto)));
     setLastSale(null);
     setNotice(null);
     setMode('sale');
+  };
+
+  const pick = (producto: PosProducto) => {
+    closeResults();
+    add(producto);
+    focusSearch();
   };
 
   const submitSearch = async () => {
@@ -222,13 +241,17 @@ export function VentaScreen({
   const isLocked = cart.pending !== null;
 
   useHotkeys({
-    F2: focusSearch,
+    F2: () => {
+      setMode('sale');
+      setIsBrowsing(true);
+      focusSearch();
+    },
     F4: () =>
       selected && !isLocked && document.getElementById(`cantidad-${selected.productoId}`)?.focus(),
     F8: () => cart.items.length > 0 && !isLocked && setMode('discount'),
     Escape: () => {
       if (mode !== 'sale') setMode('sale');
-      else if (text) setText('');
+      else if (text || isBrowsing) closeResults();
       else if (cart.items.length > 0 && !isLocked) return setMode('cancel');
       focusSearch();
     },
@@ -258,11 +281,22 @@ export function VentaScreen({
           maxLength={120}
           autoComplete="off"
           autoFocus
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            setActiveIndex(-1);
+          }}
           onKeyDown={(event) => {
-            if (event.key !== 'Enter') return;
-            event.preventDefault();
-            void submitSearch();
+            const visible = isSearching ? (results.data ?? []) : [];
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              event.preventDefault();
+              const step = event.key === 'ArrowDown' ? 1 : -1;
+              setActiveIndex((index) => Math.max(-1, Math.min(index + step, visible.length - 1)));
+            } else if (event.key === 'Enter') {
+              event.preventDefault();
+              const active = visible[activeIndex];
+              if (active) pick(active);
+              else void submitSearch();
+            }
           }}
         />
         {notice && (
@@ -274,16 +308,16 @@ export function VentaScreen({
           <div className="max-h-72 overflow-auto rounded-xl ring-1 ring-probeta">
             <ErrorText error={results.error} />
             {results.data?.length === 0 && <p className="p-4 text-bata/70">Sin resultados.</p>}
-            {results.data?.map((producto) => (
+            {results.isPending && <p className="p-4 text-bata/70">Cargando…</p>}
+            {results.data?.map((producto, index) => (
               <button
                 key={producto.id}
                 type="button"
-                className="flex min-h-12 w-full items-center justify-between gap-4 border-b border-probeta/60 px-4 py-2 text-left hover:bg-probeta focus:bg-probeta"
-                onClick={() => {
-                  setText('');
-                  add(producto);
-                  focusSearch();
+                ref={(element) => {
+                  if (index === activeIndex) element?.scrollIntoView?.({ block: 'nearest' });
                 }}
+                className={`flex min-h-12 w-full items-center justify-between gap-4 border-b border-probeta/60 px-4 py-2 text-left hover:bg-probeta focus:bg-probeta ${index === activeIndex ? 'bg-probeta' : ''}`}
+                onClick={() => pick(producto)}
               >
                 <span>
                   {producto.name}
@@ -296,6 +330,11 @@ export function VentaScreen({
                 </span>
               </button>
             ))}
+            {!query && (results.data?.length ?? 0) > 0 && (
+              <p className="p-4 text-sm text-bata/70">
+                Escribí para buscar entre todos los productos.
+              </p>
+            )}
           </div>
         )}
         {mode === 'discount' && (

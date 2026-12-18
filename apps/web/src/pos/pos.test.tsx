@@ -192,6 +192,33 @@ describe('Pantalla de venta', () => {
     expect(screen.getByText('Escaneá el primer producto.')).toBeInTheDocument();
   });
 
+  it('F2 abre la lista, también desde Ventas, y se elige con flechas y Enter', async () => {
+    const agua = { ...coca, id: id(9), name: 'Agua' };
+    mockApi({
+      ...base,
+      'GET /productos/buscar?q=': () => json([agua, coca]),
+      'GET /ventas': () => json([]),
+    });
+    renderApp('/pos');
+    const input = await search();
+    press('F2');
+    expect(await screen.findByRole('button', { name: /Agua/ })).toBeInTheDocument();
+    press('Escape');
+    expect(screen.queryByRole('button', { name: /Agua/ })).toBeNull();
+    expect(input).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ventas' }));
+    await screen.findByText('Todavía no hay ventas en este turno.');
+    press('F2');
+    await screen.findByRole('button', { name: /Agua/ });
+    const down = async () => fireEvent.keyDown(await search(), { key: 'ArrowDown' });
+    await down();
+    await down();
+    fireEvent.keyDown(await search(), { key: 'Enter' });
+    expect(await screen.findByLabelText('Cantidad de Coca')).toHaveValue('1');
+    expect(screen.queryByRole('button', { name: /Agua/ })).toBeNull();
+  });
+
   it('imprime el ticket con el ancho del comercio y lo saca de la página', async () => {
     let page: string | undefined;
     let ticket = '';

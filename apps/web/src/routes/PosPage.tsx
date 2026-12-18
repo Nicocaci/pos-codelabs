@@ -5,6 +5,7 @@ import { canUseAdmin, useSession } from '../auth/session';
 import { LogoutButton } from '../components/LogoutButton';
 import { PinSwitch } from '../components/PinSwitch';
 import { Button, ErrorText } from '../components/ui';
+import { useHotkeys } from '../pos/hotkeys';
 import { TicketPrinter } from '../pos/TicketPrinter';
 import { AbrirCaja, CajaCerrada, CerrarCaja, ElegirCaja } from '../pos/Turno';
 import { usePosStatus } from '../pos/usePosStatus';
@@ -17,11 +18,20 @@ function Terminal() {
   const session = useSession();
   const { query, setStatus, refresh } = usePosStatus();
   const [view, setView] = useState<View>('venta');
+  const [startsBrowsing, setStartsBrowsing] = useState(false);
   const [closed, setClosed] = useState<TurnoSummary | null>(null);
   const [toPrint, setToPrint] = useState<Venta | null>(null);
   const endPrint = useCallback(() => setToPrint(null), []);
+  const openSale = (withProducts = false) => {
+    setStartsBrowsing(withProducts);
+    setView('venta');
+  };
   const status = query.data;
   const isOpen = Boolean(status?.turno) && !closed;
+
+  // En la pantalla de venta, F2 lo maneja el buscador.
+  const canGoToSale = isOpen && (view === 'ventas' || view === 'cierre' || view === 'caja');
+  useHotkeys(canGoToSale ? { F2: () => openSale(true) } : {});
 
   const renderView = () => {
     if (view === 'pin') return <PinSwitch onClose={() => setView('venta')} />;
@@ -55,7 +65,12 @@ function Terminal() {
       );
     }
     return (
-      <VentaScreen status={status} onPrint={setToPrint} onStatusChange={() => void refresh()} />
+      <VentaScreen
+        startsBrowsing={startsBrowsing}
+        status={status}
+        onPrint={setToPrint}
+        onStatusChange={() => void refresh()}
+      />
     );
   };
 
@@ -71,7 +86,7 @@ function Terminal() {
         </div>
         <nav className="flex flex-wrap items-center gap-2">
           {view !== 'venta' && !closed && (
-            <Button onClick={() => setView('venta')}>Volver a vender</Button>
+            <Button onClick={() => openSale()}>Volver a vender</Button>
           )}
           {isOpen && view === 'venta' && (
             <>
