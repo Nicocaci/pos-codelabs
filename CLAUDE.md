@@ -13,7 +13,7 @@ El MVP es la versión mínima que un comercio puede usar todos los días: cargar
 - [x] 1. **Base multi-cliente**: comercio, sucursal, usuarios, roles (dueño, encargado, cajero), login y PIN por empleado
 - [x] 2. **Catálogo**: productos, códigos de barra, rubros, proveedores, stock por sucursal, importación por Excel y aumentos masivos (por %, rubro o proveedor)
 - [ ] 3. **Punto de venta**: escaneo o búsqueda, carrito, descuentos, medios de pago (efectivo, QR, débito/crédito como registro manual, transferencia) y ticket
-- [ ] 4. **Caja**: apertura, cierre, arqueo, ingresos y retiros de efectivo
+- [ ] 4. **Caja**: arqueo detallado, ingresos y retiros de efectivo (la apertura y el cierre mínimos están en el 3)
 - [ ] 5. **Facturación ARCA**: factura B y C, nota de crédito. Primero en homologación
 - [ ] 6. **Mercado Pago**: QR dinámico con confirmación automática por webhook
 - [ ] 7. **Reportes básicos**: ventas por día, producto, medio de pago y cajero
@@ -70,6 +70,14 @@ packages/
 - **Costo**: opcional en el producto y en el Excel, para mostrar márgenes más adelante. El cajero nunca lo recibe.
 - **Aumentos masivos**: se calculan sobre el precio de venta, no sobre el costo.
 - El precio es el mismo en todas las sucursales. Todo cambio de precio queda en el historial.
+
+## Ventas y caja (decisiones)
+
+- **Turno por caja física**, no por persona: al cambiar de cajero con PIN sigue el mismo turno, y cada venta registra quién la hizo. Una caja tiene un solo turno abierto.
+- **Descuentos del cajero**: con tope por comercio, que define el dueño (10 % al inicio). Dueño y encargado, sin tope.
+- **Anular una venta**: solo dueño o encargado, también con su PIN en la caja, con motivo y mientras el turno siga abierto. Devuelve el stock y resta de la caja.
+- **Cobro sin duplicados**: cada cobro lleva un `requestId`; repetirlo devuelve la venta ya guardada.
+- El total lo calcula la api con las mismas funciones de `packages/shared` que usa la pantalla. Si un precio cambió, no cobra.
 
 ## Facturación ARCA (ex AFIP)
 
