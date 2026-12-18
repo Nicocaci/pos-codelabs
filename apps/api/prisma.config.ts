@@ -8,7 +8,7 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
-    seed: 'tsx prisma/seed.ts',
+    seed: 'tsx --conditions=source prisma/seed.ts',
   },
   datasource: {
     // Vacío solo para que `prisma generate` funcione sin .env (por ejemplo, en el postinstall).

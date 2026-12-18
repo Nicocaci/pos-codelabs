@@ -29,6 +29,7 @@ describe('GET /health (e2e)', () => {
       .overrideProvider(PrismaService)
       .useValue({
         $queryRaw: () => Promise.reject(new Error('sin conexión')),
+        $extends: () => ({}),
         $disconnect: () => Promise.resolve(),
       })
       .compile();

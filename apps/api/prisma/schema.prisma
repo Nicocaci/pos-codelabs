@@ -12,11 +12,102 @@ datasource db {
   provider = "postgresql"
 }
 
-// Modelo mínimo de prueba para validar la conexión y las migraciones.
-// Se reemplaza por los modelos del MVP en el módulo 1.
-model Ping {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+enum Rol {
+  DUENO
+  ENCARGADO
+  CAJERO
 
-  @@map("ping")
+  @@map("rol")
+}
+
+model Comercio {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sucursales Sucursal[]
+  usuarios   Usuario[]
+  sesiones   Sesion[]
+
+  @@map("comercios")
+}
+
+// Las relaciones entre tablas de negocio usan (comercioId, id): la base rechaza
+// cualquier referencia a un registro de otro comercio.
+model Sucursal {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  comercioId String   @map("comercio_id") @db.Uuid
+  name       String
+  address    String?
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  comercio Comercio  @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  usuarios Usuario[]
+  sesiones Sesion[]
+
+  @@unique([comercioId, id])
+  @@unique([comercioId, name])
+  @@map("sucursales")
+}
+
+model Usuario {
+  id         String  @id @default(uuid(7)) @db.Uuid
+  comercioId String  @map("comercio_id") @db.Uuid
+  // Sin sucursal: puede trabajar en cualquiera del comercio.
+  sucursalId String? @map("sucursal_id") @db.Uuid
+  name       String
+  role       Rol
+  isActive   Boolean @default(true) @map("is_active")
+
+  // Único en todo el sistema: en el login todavía no se sabe el comercio.
+  email               String?   @unique
+  passwordHash        String?   @map("password_hash")
+  loginFailedAttempts Int       @default(0) @map("login_failed_attempts")
+  loginLockedUntil    DateTime? @map("login_locked_until") @db.Timestamptz(3)
+
+  pinHash           String?   @map("pin_hash")
+  pinFailedAttempts Int       @default(0) @map("pin_failed_attempts")
+  pinLockedUntil    DateTime? @map("pin_locked_until") @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  comercio         Comercio  @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  sucursal         Sucursal? @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
+  sesionesAbiertas Sesion[]  @relation("openedBy")
+  sesionesActuales Sesion[]  @relation("currentUser")
+
+  @@unique([comercioId, id])
+  @@map("usuarios")
+}
+
+// Una sesión representa una terminal autenticada con contraseña.
+model Sesion {
+  id            String  @id @default(uuid(7)) @db.Uuid
+  comercioId    String  @map("comercio_id") @db.Uuid
+  sucursalId    String  @map("sucursal_id") @db.Uuid
+  openedById    String  @map("opened_by_id") @db.Uuid
+  currentUserId String  @map("current_user_id") @db.Uuid
+  // Desde que se cambia de cajero con PIN, la sesión solo sirve para el POS.
+  isPinMode     Boolean @default(false) @map("is_pin_mode")
+
+  refreshHash         String    @map("refresh_hash")
+  // Permite tolerar dos pestañas que renuevan a la vez.
+  previousRefreshHash String?   @map("previous_refresh_hash")
+  rotatedAt           DateTime  @default(now()) @map("rotated_at") @db.Timestamptz(3)
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt           DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  comercio    Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  sucursal    Sucursal @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
+  openedBy    Usuario  @relation("openedBy", fields: [comercioId, openedById], references: [comercioId, id], onDelete: Restrict)
+  currentUser Usuario  @relation("currentUser", fields: [comercioId, currentUserId], references: [comercioId, id], onDelete: Restrict)
+
+  @@index([comercioId, openedById])
+  @@map("sesiones")
 }

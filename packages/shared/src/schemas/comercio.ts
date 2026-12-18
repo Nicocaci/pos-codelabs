@@ -1,0 +1,107 @@
+import { z } from 'zod';
+import {
+  EmailSchema,
+  IdSchema,
+  NameSchema,
+  PasswordSchema,
+  PinSchema,
+  RolSchema,
+} from './common.js';
+
+export const ComercioSchema = z.object({ id: IdSchema, name: z.string() });
+export type Comercio = z.infer<typeof ComercioSchema>;
+
+export const UpdateComercioSchema = z.object({ name: NameSchema });
+export type UpdateComercio = z.infer<typeof UpdateComercioSchema>;
+
+/** Alta interna de Codelabs (comando o seed). No hay endpoint público. */
+export const CreateComercioSchema = z.object({
+  name: NameSchema,
+  sucursalName: NameSchema.default('Casa central'),
+  owner: z.object({ name: NameSchema, email: EmailSchema, password: PasswordSchema }),
+});
+export type CreateComercio = z.input<typeof CreateComercioSchema>;
+
+const AddressSchema = z
+  .string()
+  .trim()
+  .max(160, 'La dirección admite hasta 160 caracteres')
+  .transform((value) => value || null)
+  .nullable();
+
+export const SucursalSchema = z.object({
+  id: IdSchema,
+  name: z.string(),
+  address: z.string().nullable(),
+  isActive: z.boolean(),
+});
+export type Sucursal = z.infer<typeof SucursalSchema>;
+
+export const CreateSucursalSchema = z.object({
+  name: NameSchema,
+  address: AddressSchema.optional(),
+});
+export type CreateSucursal = z.infer<typeof CreateSucursalSchema>;
+
+export const UpdateSucursalSchema = z
+  .object({ name: NameSchema, address: AddressSchema, isActive: z.boolean() })
+  .partial();
+export type UpdateSucursal = z.infer<typeof UpdateSucursalSchema>;
+
+export const UsuarioSchema = z.object({
+  id: IdSchema,
+  name: z.string(),
+  role: RolSchema,
+  email: z.string().nullable(),
+  sucursalId: IdSchema.nullable(),
+  isActive: z.boolean(),
+  hasPassword: z.boolean(),
+  hasPin: z.boolean(),
+});
+export type Usuario = z.infer<typeof UsuarioSchema>;
+
+/** El rol de dueño no se asigna desde el panel: lo crea Codelabs con el alta. */
+export const AssignableRolSchema = z.enum(['ENCARGADO', 'CAJERO'], 'Elegí un rol válido');
+
+export const CreateUsuarioSchema = z
+  .object({
+    name: NameSchema,
+    role: AssignableRolSchema,
+    sucursalId: IdSchema.nullable().optional(),
+    email: EmailSchema.optional(),
+    password: PasswordSchema.optional(),
+    pin: PinSchema.optional(),
+  })
+  .superRefine((value, ctx) => {
+    const hasLogin = value.email !== undefined && value.password !== undefined;
+    if ((value.email === undefined) !== (value.password === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [value.email === undefined ? 'email' : 'password'],
+        message: 'Para entrar con email hacen falta el email y la contraseña',
+      });
+    } else if (value.role === 'ENCARGADO' && !hasLogin) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['email'],
+        message: 'Un encargado necesita email y contraseña',
+      });
+    } else if (!hasLogin && value.pin === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['pin'], message: 'Cargá un PIN para el cajero' });
+    }
+  });
+export type CreateUsuario = z.infer<typeof CreateUsuarioSchema>;
+
+export const UpdateUsuarioSchema = z
+  .object({
+    name: NameSchema,
+    role: AssignableRolSchema,
+    sucursalId: IdSchema.nullable(),
+    email: EmailSchema,
+    isActive: z.boolean(),
+  })
+  .partial();
+export type UpdateUsuario = z.infer<typeof UpdateUsuarioSchema>;
+
+export const SetPinSchema = z.object({ pin: PinSchema });
+export const SetPasswordSchema = z.object({ password: PasswordSchema });

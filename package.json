@@ -20,7 +20,9 @@
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @codelabs-pos/api db:migrate",
     "db:seed": "pnpm --filter @codelabs-pos/api db:seed",
-    "db:studio": "pnpm --filter @codelabs-pos/api db:studio"
+    "db:studio": "pnpm --filter @codelabs-pos/api db:studio",
+    "comercio:crear": "pnpm --filter @codelabs-pos/api comercio:crear",
+    "dueno:resetear": "pnpm --filter @codelabs-pos/api dueno:resetear"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
