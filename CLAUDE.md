@@ -90,6 +90,8 @@ packages/
 - Auth: access token de vida corta + refresh token en cookie httpOnly. Contraseñas con argon2 o bcrypt.
 - PIN de empleado: solo para cambiar de cajero dentro de una sesión de terminal ya autenticada. Se hashea y tiene límite de intentos.
 - Roles: `DUENO`, `ENCARGADO`, `CAJERO`. Permisos chequeados en la API, no solo en el front.
+- Alta de comercios: la hace Codelabs con un comando interno o seed. Sin registro público por ahora.
+- Recuperación de contraseña: manual, sin email por ahora. El dueño resetea la contraseña y el PIN de sus empleados desde el panel; la contraseña del dueño la resetea Codelabs con un comando.
 - Secretos solo en variables de entorno. Nunca commitear `.env`. Mantener `.env.example` actualizado.
 - Datos personales de clientes (Ley 25.326): pedir solo lo necesario para facturar.
 
