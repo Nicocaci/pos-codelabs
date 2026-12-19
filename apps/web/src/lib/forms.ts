@@ -26,6 +26,11 @@ export function centsToInput(cents: number): string {
   return `${Math.trunc(cents / 100)}${decimals ? `,${String(decimals).padStart(2, '0')}` : ''}`;
 }
 
+/** "2026-12-19" → "19/12/2026" */
+export function formatDay(day: string): string {
+  return day.split('-').reverse().join('/');
+}
+
 const dateFormat = new Intl.DateTimeFormat('es-AR', {
   dateStyle: 'short',
   timeStyle: 'short',

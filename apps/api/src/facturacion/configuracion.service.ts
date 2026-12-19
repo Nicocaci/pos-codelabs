@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import {
   VOUCHER_TYPES,
   type DatosFiscales,
@@ -136,9 +131,8 @@ export class ConfiguracionService {
     } catch (error) {
       if (!(error instanceof ArcaError)) throw error;
       if (isTicketError(error)) await this.accesos.discardTicket(environment);
-      throw error.kind === 'CONFIG'
-        ? new ConflictException(error.message)
-        : new ServiceUnavailableException(`${error.message} Probá de nuevo en unos minutos.`);
+      const hint = error.kind === 'CONFIG' ? '' : ' Probá de nuevo en unos minutos.';
+      throw new ConflictException(error.message + hint);
     }
     await this.unblock();
     return result;

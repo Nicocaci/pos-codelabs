@@ -112,7 +112,7 @@ export async function getJson<T>(path: string, schema: Schema<T>): Promise<T> {
 }
 
 export async function sendJson<T>(
-  method: 'POST' | 'PATCH',
+  method: 'POST' | 'PATCH' | 'PUT',
   path: string,
   body: unknown,
   schema: Schema<T>,

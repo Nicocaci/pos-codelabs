@@ -1,7 +1,7 @@
 import { MEDIO_PAGO_NAMES, type CashMovement, type TurnoSummary } from '@codelabs-pos/shared';
 import { useSession } from '../auth/session';
 import { formatDate } from '../lib/forms';
-import { TicketRow } from './TicketPrinter';
+import { TicketRow } from './TicketRow';
 import { countLines, differenceText } from './turno-text';
 
 const Rule = () => <hr className="my-2 border-t border-dashed border-black" />;

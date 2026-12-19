@@ -8,15 +8,20 @@ import {
   PosProductoSchema,
   SaleQuantitySchema,
   VentaSchema,
+  CUSTOMER_ID_LIMIT_CENTS,
+  formatVoucherNumber,
   type CreateVentaInput,
+  type Customer,
   type PaymentInput,
   type PosProducto,
   type PosStatus,
   type Venta,
 } from '@codelabs-pos/shared';
 import { useSession } from '../auth/session';
+import { CustomerFields } from '../components/CustomerFields';
 import { Button, Card, ErrorText } from '../components/ui';
 import { ApiError, getJson, sendJson } from '../lib/api';
+import { NO_CUSTOMER, readCustomer } from '../lib/customer';
 import {
   addProducto,
   EMPTY_CART,
@@ -29,6 +34,7 @@ import {
 } from './cart';
 import { Cobro } from './Cobro';
 import { DiscountForm } from './DiscountForm';
+import { isWaitingFactura, waitForFactura } from './factura';
 import { useHotkeys } from './hotkeys';
 
 const AUTO_PRINT_KEY = 'pos-auto-print';
@@ -86,6 +92,30 @@ function QuantityInput({
   );
 }
 
+/** Cómo va la factura de la última venta. */
+function FacturaStatus({ venta }: { venta: Venta }) {
+  const { factura } = venta;
+  if (!factura) return null;
+  if (factura.authorization) {
+    const { letter, salesPoint, number } = factura.authorization;
+    return (
+      <p className="text-sm">
+        Factura {letter}{' '}
+        <span className="font-mono">{formatVoucherNumber(salesPoint, number)}</span>
+        {factura.isTest && <span className="text-alerta"> · Prueba</span>}
+      </p>
+    );
+  }
+  if (isWaitingFactura(venta)) return <p className="text-sm text-bata/70">Pidiendo la factura…</p>;
+  return (
+    <p className="text-sm text-alerta">
+      {factura.status === 'RECHAZADO'
+        ? 'ARCA rechazó la factura. Avisale a un encargado.'
+        : 'La factura quedó pendiente. Sale sola cuando ARCA responda.'}
+    </p>
+  );
+}
+
 export function VentaScreen({
   status,
   startsBrowsing,
@@ -110,11 +140,13 @@ export function VentaScreen({
   const [mode, setMode] = useState<'sale' | 'discount' | 'cancel'>('sale');
   const [lastSale, setLastSale] = useState<Venta | null>(null);
   const [autoPrint, setAutoPrint] = useState(() => localStorage.getItem(AUTO_PRINT_KEY) === '1');
+  const [customer, setCustomer] = useState(NO_CUSTOMER);
   const searchRef = useRef<HTMLInputElement>(null);
   const isCharging = useRef(false);
   const focusSearch = () => searchRef.current?.focus();
 
   const sale = calculateSale(cart.items, cart.discount);
+  const needsCustomer = status.isInvoicing && sale.totalCents >= CUSTOMER_ID_LIMIT_CENTS;
   const selected = cart.items.find((item) => item.productoId === cart.selectedId);
 
   // Mientras se escribe se espera un momento: el lector termina antes y limpia el texto.
@@ -200,10 +232,15 @@ export function VentaScreen({
     onSuccess: (venta) => {
       setCart(EMPTY_CART);
       setLastSale(venta);
+      setCustomer(NO_CUSTOMER);
       setNotice(null);
       setMode('sale');
-      if (autoPrint) onPrint(venta);
       focusSearch();
+      // Mientras sale la factura se puede seguir vendiendo.
+      void waitForFactura(venta).then((ready) => {
+        setLastSale((current) => (current?.id === ready.id ? ready : current));
+        if (autoPrint) onPrint(ready);
+      });
     },
     onError: (error) => {
       // Con una respuesta clara de la api se sabe que no se guardó. Si no, queda pendiente.
@@ -225,7 +262,14 @@ export function VentaScreen({
     setCart((current) => ({ ...current, pending: body }));
     charge.mutate(body);
   };
-  const onCharge = (payments: PaymentInput[]) =>
+  const onCharge = (payments: PaymentInput[]) => {
+    let buyer: Customer | null = null;
+    try {
+      if (needsCustomer) buyer = readCustomer(customer);
+    } catch (error) {
+      setNotice((error as Error).message);
+      return;
+    }
     send({
       requestId: crypto.randomUUID(),
       items: cart.items.map(({ productoId, quantity, unitPriceCents, discount }) => ({
@@ -236,7 +280,9 @@ export function VentaScreen({
       })),
       discount: cart.discount,
       payments,
+      ...(buyer ? { customer: buyer } : {}),
     });
+  };
   const isUnconfirmed = cart.pending !== null && !charge.isPending;
   const isLocked = cart.pending !== null;
 
@@ -443,6 +489,7 @@ export function VentaScreen({
                   Vuelto <span className="font-mono">{formatARS(lastSale.changeCents)}</span>
                 </p>
               )}
+              <FacturaStatus venta={lastSale} />
               <Button className="w-full" variant="secondary" onClick={() => onPrint(lastSale)}>
                 Imprimir ticket
               </Button>
@@ -459,6 +506,14 @@ export function VentaScreen({
                 <p className="text-sm text-bata/70">Total</p>
                 <p className="font-mono text-3xl font-bold">{formatARS(sale.totalCents)}</p>
               </div>
+              {needsCustomer && !isLocked && (
+                <>
+                  <p className="text-sm text-alerta">
+                    Por el importe, la factura lleva el documento del cliente.
+                  </p>
+                  <CustomerFields value={customer} onChange={setCustomer} />
+                </>
+              )}
               {isUnconfirmed ? (
                 <div role="alert" className="space-y-3">
                   <p className="font-semibold text-alerta">

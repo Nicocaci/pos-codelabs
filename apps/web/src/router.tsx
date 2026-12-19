@@ -8,6 +8,8 @@ import { CierresPage } from './routes/admin/CierresPage';
 import { ProveedoresPage, RubrosPage } from './routes/admin/ClasificacionPage';
 import { ComercioPage } from './routes/admin/ComercioPage';
 import { EmpleadosPage } from './routes/admin/EmpleadosPage';
+import { FacturacionPage } from './routes/admin/FacturacionPage';
+import { FacturasPage } from './routes/admin/FacturasPage';
 import { ImportarPage } from './routes/admin/ImportarPage';
 import { ProductoPage } from './routes/admin/ProductoPage';
 import { ProductosPage } from './routes/admin/ProductosPage';
@@ -38,6 +40,8 @@ export const routes: RouteObject[] = [
           { path: 'empleados', element: <EmpleadosPage /> },
           { path: 'cierres', element: <CierresPage /> },
           { path: 'cierres/:id', element: <CierrePage /> },
+          { path: 'facturacion', element: <FacturasPage /> },
+          { path: 'facturacion/configuracion', element: <FacturacionPage /> },
           { path: 'cajas', element: <CajasPage /> },
           { path: 'sucursales', element: <SucursalesPage /> },
           { path: 'comercio', element: <ComercioPage /> },

@@ -2,36 +2,30 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { formatARS, formatQuantity, MEDIO_PAGO_NAMES, type Venta } from '@codelabs-pos/shared';
 import { createPortal } from 'react-dom';
 import { formatDate } from '../lib/forms';
-
-export function TicketRow({
-  label,
-  cents,
-  strong,
-}: {
-  label: string;
-  cents: number;
-  strong?: boolean;
-}) {
-  return (
-    <p className={`flex justify-between gap-2 ${strong ? 'text-[1.3em] font-bold' : ''}`}>
-      <span>{label}</span>
-      <span className="whitespace-nowrap">{formatARS(cents)}</span>
-    </p>
-  );
-}
+import { findPrintable } from './factura';
+import { FiscalFooter, FiscalHeader } from './TicketFiscal';
+import { TicketRow } from './TicketRow';
 
 export function Ticket({ venta }: { venta: Venta }) {
+  const fiscal = findPrintable(venta);
+  const isCreditNote = fiscal?.comprobante.kind === 'NOTA_CREDITO';
   return (
     <>
-      <header className="text-center">
-        <p className="text-[1.3em] font-bold">{venta.comercioName}</p>
-        <p>{venta.sucursalAddress ?? venta.sucursalName}</p>
-      </header>
+      {fiscal ? (
+        <FiscalHeader venta={venta} {...fiscal} />
+      ) : (
+        <header className="text-center">
+          <p className="text-[1.3em] font-bold">{venta.comercioName}</p>
+          <p>{venta.sucursalAddress ?? venta.sucursalName}</p>
+        </header>
+      )}
       <p className="mt-2">
         Venta N.º {venta.number} · {formatDate(venta.createdAt)}
       </p>
       <p>Atendió: {venta.userName}</p>
-      {venta.voided && <p className="text-center text-[1.3em] font-bold">ANULADA</p>}
+      {venta.voided && !isCreditNote && (
+        <p className="text-center text-[1.3em] font-bold">ANULADA</p>
+      )}
       <ul className="my-2 space-y-1 border-y border-dashed border-black py-2">
         {venta.items.map((item, index) => (
           <li key={index}>
@@ -51,13 +45,21 @@ export function Ticket({ venta }: { venta: Venta }) {
         </>
       )}
       <TicketRow label="TOTAL" cents={venta.totalCents} strong />
-      {venta.payments.map(({ method, receivedCents }) => (
-        <TicketRow key={method} label={MEDIO_PAGO_NAMES[method]} cents={receivedCents} />
-      ))}
-      {venta.changeCents > 0 && <TicketRow label="Vuelto" cents={venta.changeCents} />}
+      {!isCreditNote && (
+        <>
+          {venta.payments.map(({ method, receivedCents }) => (
+            <TicketRow key={method} label={MEDIO_PAGO_NAMES[method]} cents={receivedCents} />
+          ))}
+          {venta.changeCents > 0 && <TicketRow label="Vuelto" cents={venta.changeCents} />}
+        </>
+      )}
+      {fiscal && <FiscalFooter authorization={fiscal.authorization} />}
       <footer className="mt-3 text-center">
-        <p>¡Gracias por tu compra!</p>
-        <p>No válido como factura</p>
+        {!isCreditNote && <p>¡Gracias por tu compra!</p>}
+        {!fiscal && <p>No válido como factura</p>}
+        {!fiscal && venta.factura?.status === 'PENDIENTE' && !venta.voided && (
+          <p>La factura está en trámite: pedila en el local.</p>
+        )}
       </footer>
     </>
   );

@@ -1,12 +1,15 @@
 import { Link, NavLink, Outlet } from 'react-router';
 import { useSession } from '../../auth/session';
 import { LogoutButton } from '../../components/LogoutButton';
+import { useResumenFacturas } from '../../lib/facturacion';
 
 const tabStyles = ({ isActive }: { isActive: boolean }) =>
   `flex min-h-12 items-center rounded-xl px-4 font-semibold ${isActive ? 'bg-reactivo text-tinta' : 'hover:bg-probeta'}`;
 
 export function AdminLayout() {
   const session = useSession();
+  const facturas = useResumenFacturas().data;
+  const needsAttention = Boolean(facturas?.problem) || (facturas?.rejectedCount ?? 0) > 0;
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -48,6 +51,14 @@ export function AdminLayout() {
         </NavLink>
         <NavLink to="/admin/cierres" className={tabStyles}>
           Cierres
+        </NavLink>
+        <NavLink to="/admin/facturacion" className={tabStyles}>
+          Facturación
+          {needsAttention && (
+            <span role="img" aria-label="Hay comprobantes sin emitir" className="ml-2">
+              ⚠
+            </span>
+          )}
         </NavLink>
         <NavLink to="/admin/cajas" className={tabStyles}>
           Cajas

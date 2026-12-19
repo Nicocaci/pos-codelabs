@@ -9,7 +9,7 @@ import { readForm } from '../../lib/forms';
 function SucursalForm({ sucursal, onDone }: { sucursal?: Sucursal; onDone: () => void }) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: (data: { name?: string; address?: string; isActive?: boolean }) =>
+    mutationFn: (data: Partial<Omit<Sucursal, 'id'>>) =>
       sucursal
         ? sendJson('PATCH', `/sucursales/${sucursal.id}`, data, SucursalSchema)
         : sendJson('POST', '/sucursales', data, SucursalSchema),
@@ -24,7 +24,11 @@ function SucursalForm({ sucursal, onDone }: { sucursal?: Sucursal; onDone: () =>
       className="space-y-4"
       onSubmit={(event) => {
         const field = readForm(event);
-        mutation.mutate({ name: field('name'), address: field('address') });
+        mutation.mutate({
+          name: field('name'),
+          address: field('address'),
+          salesPoint: field('salesPoint') ? Number(field('salesPoint')) : null,
+        });
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -34,6 +38,14 @@ function SucursalForm({ sucursal, onDone }: { sucursal?: Sucursal; onDone: () =>
           name="address"
           defaultValue={sucursal?.address ?? ''}
           maxLength={160}
+        />
+        <Field
+          label="Punto de venta de ARCA (opcional)"
+          name="salesPoint"
+          inputMode="numeric"
+          autoComplete="off"
+          hint="Solo para facturar. Uno propio de esta sucursal, para web services."
+          defaultValue={sucursal?.salesPoint ?? ''}
         />
       </div>
       <ErrorText error={mutation.error} />
@@ -91,7 +103,10 @@ export function SucursalesPage() {
                   {sucursal.name}
                   {!sucursal.isActive && <span className="text-alerta"> · Desactivada</span>}
                 </p>
-                <p className="text-sm text-bata/70">{sucursal.address ?? 'Sin dirección'}</p>
+                <p className="text-sm text-bata/70">
+                  {sucursal.address ?? 'Sin dirección'}
+                  {sucursal.salesPoint !== null && ` · Punto de venta ${sucursal.salesPoint}`}
+                </p>
               </div>
               {isOwner && (
                 <Button variant="secondary" onClick={() => setEditing(sucursal.id)}>

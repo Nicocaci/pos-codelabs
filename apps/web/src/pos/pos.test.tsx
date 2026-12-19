@@ -19,6 +19,7 @@ const status: PosStatus = {
   turno: { id: id(6), openedAt: '2026-12-18T12:00:00.000Z', openedByName: 'Ana' },
   ticketWidthMm: 58,
   maxDiscountPercent: null,
+  isInvoicing: false,
 };
 const coca: PosProducto = {
   id: id(7),
@@ -44,6 +45,8 @@ const venta: Venta = {
   subtotalCents: 135000,
   discountCents: 0,
   changeCents: 65000,
+  factura: null,
+  notaCredito: null,
 };
 const base: Record<string, Handler> = {
   'POST /auth/refresh': () => auth(owner),

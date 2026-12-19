@@ -195,7 +195,7 @@ describe('Emisión de comprobantes (e2e)', () => {
       arca.fail('loginCms', { fault: 'ns1:coe.notAuthorized' });
       expect(message(await test().expect(409))).toContain('wsfe');
       arca.fail('loginCms', 'HTML');
-      expect(message(await test().expect(503))).toContain('ARCA no responde');
+      expect(message(await test().expect(409))).toContain('ARCA no responde');
       arca.salesPoints = ['9'];
       expect(message(await test().expect(409))).toContain('Punto de venta');
     });
