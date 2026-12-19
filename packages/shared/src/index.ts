@@ -1,4 +1,5 @@
 export * from './dates.js';
+export * from './fiscal.js';
 export * from './money.js';
 export * from './schemas/auth.js';
 export * from './schemas/caja.js';

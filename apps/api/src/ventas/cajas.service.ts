@@ -7,6 +7,7 @@ import {
 import type { Caja, CreateCaja, PosStatus, UpdateCaja } from '@codelabs-pos/shared';
 import { SessionsService, type ActiveSession } from '../auth/sessions.service';
 import { onUniqueConflict } from '../common/prisma-errors';
+import { ComprobantesService } from '../facturacion/comprobantes.service';
 import type { Prisma } from '../generated/prisma/client';
 import { TenantPrismaService } from '../tenant/tenant-prisma.service';
 
@@ -32,6 +33,7 @@ export class CajasService {
   constructor(
     private readonly tenant: TenantPrismaService,
     private readonly sessions: SessionsService,
+    private readonly comprobantes: ComprobantesService,
   ) {}
 
   async list(): Promise<Caja[]> {
@@ -104,6 +106,7 @@ export class CajasService {
       },
       ticketWidthMm: session.comercio.ticketWidthMm,
       maxDiscountPercent: maxDiscountPercent(session),
+      isInvoicing: await this.comprobantes.isInvoicing(session),
     };
   }
 

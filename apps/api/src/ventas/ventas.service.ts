@@ -18,6 +18,8 @@ import {
 } from '@codelabs-pos/shared';
 import type { ActiveSession } from '../auth/sessions.service';
 import { StockService } from '../catalogo/stock.service';
+import { ComprobantesService } from '../facturacion/comprobantes.service';
+import { EmisionService } from '../facturacion/emision.service';
 import { Prisma } from '../generated/prisma/client';
 import { TenantPrismaService } from '../tenant/tenant-prisma.service';
 import { maxDiscountPercent } from './cajas.service';
@@ -66,6 +68,8 @@ export class VentasService {
     private readonly tenant: TenantPrismaService,
     private readonly turnos: TurnosService,
     private readonly stock: StockService,
+    private readonly comprobantes: ComprobantesService,
+    private readonly emision: EmisionService,
   ) {}
 
   /** Guarda la venta completa o nada. Con un `requestId` repetido devuelve la ya guardada. */
@@ -80,7 +84,10 @@ export class VentasService {
 
     const turno = await this.turnos.findOpen(session);
     try {
-      return this.get(session, await this.save(session, turno.id, input));
+      const id = await this.save(session, turno.id, input);
+      // La factura se pide después de guardar: si ARCA falla, la venta ya está.
+      void this.emision.run(session.comercioId);
+      return await this.get(session, id);
     } catch (error) {
       // Dos pedidos iguales a la vez: el segundo choca con la clave única del primero.
       const isRepeated =
@@ -187,6 +194,12 @@ export class VentasService {
         reason: `Venta ${number}`,
         items: items.map(({ productoId, quantity }) => ({ productoId, quantity: `-${quantity}` })),
       });
+      await this.comprobantes.createForVenta(
+        tx,
+        session,
+        { ventaId, totalCents: sale.totalCents },
+        input.customer,
+      );
       return ventaId;
     }, TRANSACTION);
   }
@@ -223,6 +236,7 @@ export class VentasService {
       subtotalCents: row.subtotalCents,
       discountCents: row.discountCents,
       changeCents: sumCents(row.pagos.map((pago) => pago.receivedCents - pago.amountCents)),
+      ...(await this.comprobantes.findForVenta(id)),
     };
   }
 
@@ -270,7 +284,9 @@ export class VentasService {
           quantity: quantity.toFixed(),
         })),
       });
+      await this.comprobantes.voidForVenta(tx, id);
     }, TRANSACTION);
+    void this.emision.run(comercioId);
     return this.get(session, id);
   }
 }

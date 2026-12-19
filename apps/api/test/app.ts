@@ -7,13 +7,23 @@ import { setupApp } from '../src/app.setup';
 import { hashSecret } from '../src/common/hash';
 import { createComercio } from '../src/comercios/create-comercio';
 import { loadEnv } from '../src/config/env';
+import { ARCA_ENDPOINTS, type ArcaEndpoints } from '../src/facturacion/arca/endpoints';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 export const PASSWORD = 'Clave1234';
 export const PIN = '1234';
 
-export async function createTestApp() {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+/** Ningún test llega al ARCA real: sin uno simulado, la conexión falla. */
+const NO_ARCA: ArcaEndpoints = {
+  HOMOLOGACION: { wsaa: 'http://127.0.0.1:1', wsfe: 'http://127.0.0.1:1' },
+  PRODUCCION: { wsaa: 'http://127.0.0.1:1', wsfe: 'http://127.0.0.1:1' },
+};
+
+export async function createTestApp(arca = NO_ARCA) {
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(ARCA_ENDPOINTS)
+    .useValue(arca)
+    .compile();
   const app = moduleRef.createNestApplication();
   setupApp(app, loadEnv());
   await app.init();

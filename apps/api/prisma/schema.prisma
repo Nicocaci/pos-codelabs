@@ -53,6 +53,7 @@ model Comercio {
   movimientosStock MovimientoStock[]
   datosFiscales    DatosFiscales?
   credencialesArca CredencialArca[]
+  comprobantes     Comprobante[]
 
   @@map("comercios")
 }
@@ -82,6 +83,7 @@ model Sucursal {
   cajas            Caja[]
   turnosCaja       TurnoCaja[]
   ventas           Venta[]
+  comprobantes     Comprobante[]
 
   @@unique([comercioId, id])
   @@unique([comercioId, name])
@@ -395,14 +397,15 @@ model Venta {
   voidedById    String?     @map("voided_by_id") @db.Uuid
   voidReason    String?     @map("void_reason")
 
-  comercio    Comercio         @relation(fields: [comercioId], references: [id], onDelete: Restrict)
-  sucursal    Sucursal         @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
-  turno       TurnoCaja        @relation(fields: [comercioId, turnoId], references: [comercioId, id], onDelete: Restrict)
-  usuario     Usuario          @relation("ventaUsuario", fields: [comercioId, usuarioId], references: [comercioId, id], onDelete: Restrict)
-  voidedBy    Usuario?         @relation("ventaVoidedBy", fields: [comercioId, voidedById], references: [comercioId, id], onDelete: Restrict)
-  items       VentaItem[]
-  pagos       VentaPago[]
-  movimientos MovimientoCaja[]
+  comercio     Comercio         @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  sucursal     Sucursal         @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
+  turno        TurnoCaja        @relation(fields: [comercioId, turnoId], references: [comercioId, id], onDelete: Restrict)
+  usuario      Usuario          @relation("ventaUsuario", fields: [comercioId, usuarioId], references: [comercioId, id], onDelete: Restrict)
+  voidedBy     Usuario?         @relation("ventaVoidedBy", fields: [comercioId, voidedById], references: [comercioId, id], onDelete: Restrict)
+  items        VentaItem[]
+  pagos        VentaPago[]
+  movimientos  MovimientoCaja[]
+  comprobantes Comprobante[]
 
   @@unique([comercioId, id])
   @@unique([comercioId, requestId])
@@ -550,6 +553,17 @@ model DatosFiscales {
   grossIncome   String       @map("gross_income")
   activityStart DateTime     @map("activity_start") @db.Date
   environment   AmbienteArca @default(HOMOLOGACION)
+  // Si está activo, cada venta nueva crea su factura.
+  isEnabled     Boolean      @default(false) @map("is_enabled")
+
+  // Emisión: se pide de a un comprobante por comercio. El proceso que emite toma este
+  // permiso, que vence solo si el servidor se cae.
+  lockedUntil DateTime? @map("locked_until") @db.Timestamptz(3)
+  problem     String?
+  // Hay que corregir algo antes de volver a pedirle a ARCA.
+  isBlocked   Boolean   @default(false) @map("is_blocked")
+  failures    Int       @default(0)
+  retryAt     DateTime? @map("retry_at") @db.Timestamptz(3)
 
   comercio Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
 
@@ -576,4 +590,77 @@ model CredencialArca {
   @@unique([comercioId, id])
   @@unique([comercioId, environment])
   @@map("credenciales_arca")
+}
+
+enum ClaseComprobante {
+  FACTURA
+  NOTA_CREDITO
+
+  @@map("clase_comprobante")
+}
+
+enum LetraComprobante {
+  B
+  C
+
+  @@map("letra_comprobante")
+}
+
+enum EstadoComprobante {
+  PENDIENTE
+  AUTORIZADO
+  RECHAZADO
+  // La venta se anuló antes de facturarla.
+  CANCELADO
+
+  @@map("estado_comprobante")
+}
+
+// Una venta tiene a lo sumo una factura y una nota de crédito. Los datos fiscales se copian
+// recién al pedir el CAE: cambiarlos después no modifica lo emitido.
+model Comprobante {
+  id          String            @id @default(uuid(7)) @db.Uuid
+  comercioId  String            @map("comercio_id") @db.Uuid
+  sucursalId  String            @map("sucursal_id") @db.Uuid
+  ventaId     String            @map("venta_id") @db.Uuid
+  kind        ClaseComprobante
+  status      EstadoComprobante @default(PENDIENTE)
+  environment AmbienteArca
+  totalCents  Int               @map("total_cents")
+  // Documento del cliente, con los códigos de ARCA. 99 y "0": consumidor final sin identificar.
+  docType     Int               @default(99) @map("doc_type")
+  docNumber   String            @default("0") @map("doc_number")
+
+  letter     LetraComprobante?
+  cuit       String?
+  salesPoint Int?              @map("sales_point")
+  // Se guarda antes de pedir el CAE: si se corta, permite preguntarle a ARCA si salió.
+  number     Int?
+  issueDate  DateTime?         @map("issue_date") @db.Date
+  netCents   Int?              @map("net_cents")
+  ivaCents   Int?              @map("iva_cents")
+  // [{ rate, netCents, ivaCents }]
+  ivaLines   Json?             @map("iva_lines")
+  // Datos del comercio que se imprimen en el comprobante.
+  issuer     Json?
+
+  cae          String?
+  caeExpiresAt DateTime? @map("cae_expires_at") @db.Date
+  // Última respuesta completa de ARCA.
+  response     String?
+  // Motivo del rechazo.
+  error        String?
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  authorizedAt DateTime? @map("authorized_at") @db.Timestamptz(3)
+
+  comercio Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  sucursal Sucursal @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
+  venta    Venta    @relation(fields: [comercioId, ventaId], references: [comercioId, id], onDelete: Restrict)
+
+  @@unique([comercioId, id])
+  @@unique([comercioId, ventaId, kind])
+  // Dos ventas nunca comparten un número de ARCA.
+  @@unique([comercioId, environment, cuit, salesPoint, kind, letter, number])
+  @@index([comercioId, status, createdAt])
+  @@map("comprobantes")
 }

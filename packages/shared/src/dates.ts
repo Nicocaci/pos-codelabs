@@ -6,6 +6,18 @@ const offsetFormat = new Intl.DateTimeFormat('en-US', {
   timeZoneName: 'longOffset',
 });
 
+const dayFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Día de un instante en Argentina: "2026-12-18". */
+export function dayOf(date: Date): string {
+  return dayFormat.format(date);
+}
+
 /** Primer instante de un día ("2026-12-18") en Argentina; `addDays` corre el día. */
 export function startOfDay(day: string, addDays = 0): Date {
   const noon = new Date(`${day}T12:00:00Z`);

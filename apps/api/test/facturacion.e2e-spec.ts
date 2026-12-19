@@ -59,6 +59,7 @@ describe('Configuración de facturación', () => {
       datos: { ...DATOS, cuit: '20123456786' },
       certificate: null,
       hasPendingRequest: false,
+      isEnabled: false,
     });
     expect((await get(other)).datos).toBeNull();
     await saveDatos({ legalName: 'Otro nombre' }).expect(200);

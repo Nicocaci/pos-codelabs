@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { quantityToMilli } from '../money.js';
 import { MAX_PRICE_CENTS, QuantitySchema } from './catalogo.js';
 import { hasTwoDecimals, IdSchema, NameSchema } from './common.js';
+import { ComprobanteSchema, CustomerSchema } from './facturacion.js';
 
 /** Para importes de caja. Tope: $ 10.000.000.000. */
 export const CashSchema = z
@@ -54,6 +55,8 @@ export const PosStatusSchema = z.object({
   ticketWidthMm: z.int(),
   /** Tope de descuento de quien atiende; null si no tiene. */
   maxDiscountPercent: z.number().nullable(),
+  /** Las ventas de esta sucursal se facturan. */
+  isInvoicing: z.boolean(),
 });
 export type PosStatus = z.infer<typeof PosStatusSchema>;
 
@@ -119,6 +122,8 @@ export const CreateVentaSchema = z.object({
     .array(PaymentInputSchema)
     .min(1, 'Elegí un medio de pago')
     .refine((payments) => isUnique(payments.map((p) => p.method)), 'Hay un medio repetido'),
+  /** Documento del cliente. Solo hace falta para facturar importes altos. */
+  customer: CustomerSchema.nullable().default(null),
 });
 export type CreateVenta = z.infer<typeof CreateVentaSchema>;
 export type CreateVentaInput = z.input<typeof CreateVentaSchema>;
@@ -167,6 +172,9 @@ export const VentaSchema = VentaSummarySchema.extend({
   subtotalCents: z.int(),
   discountCents: z.int(),
   changeCents: z.int(),
+  /** null si la venta no se factura. */
+  factura: ComprobanteSchema.nullable(),
+  notaCredito: ComprobanteSchema.nullable(),
 });
 export type Venta = z.infer<typeof VentaSchema>;
 
