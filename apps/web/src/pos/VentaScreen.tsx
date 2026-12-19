@@ -469,7 +469,7 @@ export function VentaScreen({
                     ✕
                   </Button>
                 </fieldset>
-                <p className="ml-auto w-32 text-right font-mono text-lg">
+                <p className="ml-auto min-w-32 whitespace-nowrap text-right font-mono text-lg">
                   {formatARS(sale.lines[index]?.totalCents ?? 0)}
                 </p>
               </li>

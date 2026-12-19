@@ -92,6 +92,19 @@ packages/
 - Guardar CAE, vencimiento del CAE y la respuesta completa de ARCA.
 - Antes de implementar, verificar la documentación oficial vigente de ARCA: no asumir campos ni versiones de memoria.
 
+### Decisiones
+
+- **Se factura toda venta**, sin preguntar, mientras el dueño tenga la facturación activa y la sucursal tenga punto de venta. Factura A queda afuera por ahora.
+- **Emisión en segundo plano**: el comprobante se guarda `PENDIENTE` en la misma transacción que la venta y `EmisionService` lo emite después del commit, de a uno por comercio. La caja espera hasta 10 segundos para imprimir; si no llega, el ticket sale como no válido como factura.
+- **Estados**: `PENDIENTE`, `AUTORIZADO`, `RECHAZADO` (se corrige y reintenta a mano) y `CANCELADO` (la venta se anuló antes de salir). Un error de configuración frena todo el comercio hasta corregirlo; si ARCA no responde, se reintenta solo.
+- **Sin duplicados**: el número se guarda antes de pedir el CAE. Si la respuesta se pierde, primero se consulta ese número en ARCA.
+- **Anular una venta facturada** genera su nota de crédito por el total.
+- **Fecha**: la de la venta hasta 5 días; después, la de emisión.
+- **Documento del cliente**: solo desde $ 10.000.000 (RG 5866/2026). El límite está en `packages/shared`.
+- **Ambiente**: cambiarlo apaga la facturación. Lo de homologación se imprime como prueba, sin valor fiscal.
+- El certificado y la clave se cifran con `ENCRYPTION_KEY`: si se pierde, cada comercio tiene que generar otro certificado.
+- **A confirmar con un contador**: los productos con IVA 0 % se informan como alícuota 0 %, no como exentos, y la leyenda de la Ley 27.743 se imprime solo en la B.
+
 ## Mercado Pago
 
 - QR dinámico por venta. La confirmación del pago llega por webhook y se valida la firma.
@@ -170,6 +183,7 @@ Por paquete: `pnpm --filter @codelabs-pos/api <script>` (también `test:unit`, `
 
 - Los módulos de negocio usan `TenantPrismaService.db`, que filtra por el comercio de la sesión. `PrismaService` no filtra: solo se usa en auth, health y comandos internos (lo controla ESLint).
 - Ese cliente rechaza SQL directo y escrituras anidadas (`connect`, `create` dentro de otra entidad): cada escritura va por separado, dentro de `db.$transaction` si hace falta.
+- Las tareas en segundo plano (sin sesión) usan `TenantJobsService` para saber qué comercios tienen trabajo y `TenantContext.run` para entrar en cada uno.
 - Para escrituras masivas existe `TenantPrismaService.rawSql`, que no filtra solo: cada tabla de la consulta tiene que llevar el `comercioId` que recibe.
 - Los productos se escriben siempre con `CatalogWriter.write` (bloquea el catálogo del comercio y sube `catalogVersion`, que invalida las vistas previas) y el stock con `StockService.change` (deja el movimiento). Las ventas también lo usan.
 - Toda tabla de negocio lleva `comercioId`, `@@unique([comercioId, id])` y relaciones por `(comercioId, xId)`.
@@ -182,5 +196,7 @@ Por paquete: `pnpm --filter @codelabs-pos/api <script>` (también `test:unit`, `
 - Versiones fijadas a propósito: **TypeScript 6.0** (typescript-eslint y ts-jest todavía no soportan TS 7), **NestJS 11** (la 12 es solo ESM y Jest con ESM es frágil), **Prisma 7.10** estable (no la 8 RC), **jsdom 29** (la 30+ pide Node 24.15).
 - `packages/shared` es ESM y se compila a `dist/` con `tsc`. La api (CommonJS) lo carga en runtime con `require(esm)` de Node 24. La web, Vitest y Jest usan directamente `src/` (condición de export `source` o `moduleNameMapper`).
 - Prisma 7: la URL de la base va en `apps/api/prisma.config.ts` (no en el schema). El cliente se genera en `apps/api/src/generated/prisma` (ignorado por git) y se conecta con `@prisma/adapter-pg`.
+- ARCA en producción usa claves que OpenSSL rechaza por defecto: la conexión baja a `SECLEVEL=1` solo para esos servidores y sigue verificando el certificado.
+- Los tests nunca llegan al ARCA real: usan `apps/api/test/fake-arca.ts`.
 - Tests e2e: `apps/api/.env.test` tiene que apuntar a una base cuyo nombre contenga "test". Las migraciones se aplican solas antes de correrlos.
 - pnpm 12 solo ejecuta scripts de instalación de los paquetes listados en `allowBuilds` (`pnpm-workspace.yaml`).

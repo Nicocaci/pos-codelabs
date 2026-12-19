@@ -268,6 +268,7 @@ function Certificado({
             O elegí el archivo{' '}
             <input
               type="file"
+              className="file:mr-3 file:min-h-12 file:cursor-pointer file:rounded-xl file:bg-probeta file:px-5 file:font-semibold file:text-bata"
               accept=".crt,.pem,.cer"
               onChange={(event) => {
                 const file = event.target.files?.[0];
