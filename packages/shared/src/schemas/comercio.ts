@@ -52,18 +52,32 @@ export const SucursalSchema = z.object({
   id: IdSchema,
   name: z.string(),
   address: z.string().nullable(),
+  /** Punto de venta de ARCA. Sin él, la sucursal no factura. */
+  salesPoint: z.int().nullable(),
   isActive: z.boolean(),
 });
 export type Sucursal = z.infer<typeof SucursalSchema>;
 
+const SalesPointSchema = z
+  .int('El punto de venta tiene que ser un número')
+  .min(1, 'El punto de venta va de 1 a 99998')
+  .max(99_998, 'El punto de venta va de 1 a 99998')
+  .nullable();
+
 export const CreateSucursalSchema = z.object({
   name: NameSchema,
   address: AddressSchema.optional(),
+  salesPoint: SalesPointSchema.optional(),
 });
 export type CreateSucursal = z.infer<typeof CreateSucursalSchema>;
 
 export const UpdateSucursalSchema = z
-  .object({ name: NameSchema, address: AddressSchema, isActive: z.boolean() })
+  .object({
+    name: NameSchema,
+    address: AddressSchema,
+    salesPoint: SalesPointSchema,
+    isActive: z.boolean(),
+  })
   .partial();
 export type UpdateSucursal = z.infer<typeof UpdateSucursalSchema>;
 

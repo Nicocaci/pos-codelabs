@@ -51,6 +51,8 @@ model Comercio {
   cambiosPrecio    CambioPrecio[]
   stocks           Stock[]
   movimientosStock MovimientoStock[]
+  datosFiscales    DatosFiscales?
+  credencialesArca CredencialArca[]
 
   @@map("comercios")
 }
@@ -66,6 +68,9 @@ model Sucursal {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  // Punto de venta de ARCA. Vacío: las ventas de esta sucursal no se facturan.
+  salesPoint Int? @map("sales_point")
+
   // Último número de venta usado: se incrementa dentro de la transacción de la venta.
   lastSaleNumber Int @default(0) @map("last_sale_number")
 
@@ -80,6 +85,7 @@ model Sucursal {
 
   @@unique([comercioId, id])
   @@unique([comercioId, name])
+  @@unique([comercioId, salesPoint])
   @@map("sucursales")
 }
 
@@ -516,4 +522,58 @@ model Arqueo {
   @@unique([comercioId, id])
   @@index([comercioId, turnoId])
   @@map("arqueos")
+}
+
+enum CondicionIva {
+  RESPONSABLE_INSCRIPTO
+  MONOTRIBUTO
+  EXENTO
+
+  @@map("condicion_iva")
+}
+
+enum AmbienteArca {
+  HOMOLOGACION
+  PRODUCCION
+
+  @@map("ambiente_arca")
+}
+
+// Configuración de facturación de un comercio.
+model DatosFiscales {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  comercioId    String       @unique @map("comercio_id") @db.Uuid
+  cuit          String
+  legalName     String       @map("legal_name")
+  ivaCondition  CondicionIva @map("iva_condition")
+  // Ingresos brutos: número de inscripción o "Exento".
+  grossIncome   String       @map("gross_income")
+  activityStart DateTime     @map("activity_start") @db.Date
+  environment   AmbienteArca @default(HOMOLOGACION)
+
+  comercio Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+
+  @@unique([comercioId, id])
+  @@map("datos_fiscales")
+}
+
+// Certificado de ARCA: uno por ambiente. Clave, certificado y ticket van cifrados.
+model CredencialArca {
+  id                   String       @id @default(uuid(7)) @db.Uuid
+  comercioId           String       @map("comercio_id") @db.Uuid
+  environment          AmbienteArca
+  // Clave del pedido en curso: pasa a ser la vigente cuando se carga su certificado.
+  pendingPrivateKey    String?      @map("pending_private_key")
+  privateKey           String?      @map("private_key")
+  certificate          String?
+  certificateExpiresAt DateTime?    @map("certificate_expires_at") @db.Timestamptz(3)
+  // Ticket de acceso del WSAA: dura 12 horas y hay que reutilizarlo.
+  accessTicket         String?      @map("access_ticket")
+  ticketExpiresAt      DateTime?    @map("ticket_expires_at") @db.Timestamptz(3)
+
+  comercio Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+
+  @@unique([comercioId, id])
+  @@unique([comercioId, environment])
+  @@map("credenciales_arca")
 }

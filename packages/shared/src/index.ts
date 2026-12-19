@@ -6,6 +6,7 @@ export * from './schemas/catalogo.js';
 export * from './schemas/ventas.js';
 export * from './schemas/comercio.js';
 export * from './schemas/common.js';
+export * from './schemas/facturacion.js';
 export * from './schemas/health.js';
 export * from './text.js';
 export * from './venta.js';

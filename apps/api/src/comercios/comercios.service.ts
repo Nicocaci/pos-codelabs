@@ -17,7 +17,7 @@ const comercioSelect = {
   ticketWidthMm: true,
   cashierDiscountRate: true,
 } as const;
-const sucursalSelect = { id: true, name: true, address: true, isActive: true };
+const sucursalSelect = { id: true, name: true, address: true, salesPoint: true, isActive: true };
 type ComercioRow = { id: string; name: string; ticketWidthMm: number; cashierDiscountRate: number };
 
 function toComercio({ cashierDiscountRate, ticketWidthMm, ...row }: ComercioRow): Comercio {
@@ -28,7 +28,7 @@ function toComercio({ cashierDiscountRate, ticketWidthMm, ...row }: ComercioRow)
   };
 }
 
-const DUPLICATED_NAME = 'Ya tenés una sucursal con ese nombre.';
+const DUPLICATED = 'Ya tenés una sucursal con ese nombre o ese punto de venta.';
 
 @Injectable()
 export class ComerciosService {
@@ -64,7 +64,7 @@ export class ComerciosService {
   }
 
   createSucursal({ comercioId }: ActiveSession, data: CreateSucursal): Promise<Sucursal> {
-    return onUniqueConflict(DUPLICATED_NAME, () =>
+    return onUniqueConflict(DUPLICATED, () =>
       this.tenant.db.$transaction(async (tx) => {
         const sucursal = await tx.sucursal.create({
           data: { ...data, comercioId },
@@ -95,7 +95,7 @@ export class ComerciosService {
     ) {
       throw new BadRequestException('Esa sucursal tiene una caja abierta. Cerrala primero.');
     }
-    return onUniqueConflict(DUPLICATED_NAME, () =>
+    return onUniqueConflict(DUPLICATED, () =>
       this.tenant.db.sucursal.update({ where: { id }, data, select: sucursalSelect }),
     );
   }

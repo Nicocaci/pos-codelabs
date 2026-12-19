@@ -6,6 +6,13 @@ export const EnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   CORS_ORIGIN: z.string().optional(),
   JWT_SECRET: z.string().min(32, 'Tiene que tener al menos 32 caracteres'),
+  /** Cifra las claves y certificados de ARCA de cada comercio. Si se pierde, hay que volver a cargarlos. */
+  ENCRYPTION_KEY: z
+    .string()
+    .refine(
+      (value) => Buffer.from(value, 'base64url').length === 32,
+      'Tienen que ser 32 bytes en base64url',
+    ),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

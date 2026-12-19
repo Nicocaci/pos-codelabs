@@ -118,10 +118,21 @@ describe('Panel: comercio, sucursales y usuarios (e2e)', () => {
         address: 'Corrientes 1234',
       }).expect(201);
       const { id, ...rest } = created.body as Sucursal;
-      expect(rest).toEqual({ name: 'Centro', address: 'Corrientes 1234', isActive: true });
+      expect(rest).toEqual({
+        name: 'Centro',
+        address: 'Corrientes 1234',
+        salesPoint: null,
+        isActive: true,
+      });
       const changes = { address: '', isActive: false };
       const updated = await call(dueno, 'patch', `/sucursales/${id}`, changes).expect(200);
-      expect(updated.body).toEqual({ id, name: 'Centro', address: null, isActive: false });
+      expect(updated.body).toEqual({
+        id,
+        name: 'Centro',
+        address: null,
+        salesPoint: null,
+        isActive: false,
+      });
     });
 
     it('no repite nombres ni desactiva la sucursal en uso', async () => {

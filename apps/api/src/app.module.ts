@@ -3,6 +3,7 @@ import { AuthModule } from './auth/auth.module';
 import { CatalogoModule } from './catalogo/catalogo.module';
 import { ComerciosModule } from './comercios/comercios.module';
 import { ConfigModule } from './config/config.module';
+import { FacturacionModule } from './facturacion/facturacion.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { TenantModule } from './tenant/tenant.module';
@@ -19,6 +20,7 @@ import { VentasModule } from './ventas/ventas.module';
     UsuariosModule,
     CatalogoModule,
     VentasModule,
+    FacturacionModule,
     HealthModule,
   ],
 })
