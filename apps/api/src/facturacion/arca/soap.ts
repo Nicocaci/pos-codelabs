@@ -118,8 +118,14 @@ export async function callSoap(
     '<?xml version="1.0" encoding="utf-8"?>' +
     `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ar="${namespace}">` +
     `<soapenv:Header/><soapenv:Body>${content}</soapenv:Body></soapenv:Envelope>`;
+  const startedAt = Date.now();
   const raw = await post(url, soapAction, envelope).catch((cause: unknown) => {
-    throw new ArcaError('UNAVAILABLE', NO_ANSWER, { cause });
+    const action = soapAction.split('/').at(-1);
+    throw new ArcaError('UNAVAILABLE', NO_ANSWER, {
+      cause,
+      elapsedMs: Date.now() - startedAt,
+      ...(action ? { action } : {}),
+    });
   });
   let root: XmlNode;
   try {

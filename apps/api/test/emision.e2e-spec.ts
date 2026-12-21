@@ -366,15 +366,16 @@ describe('Emisión de comprobantes (e2e)', () => {
       expect(await summary()).toMatchObject({ pendingCount: 0, problem: null });
     });
 
-    it('si se pierde la respuesta, recupera el CAE en vez de facturar dos veces', async () => {
+    it('si se pierde la respuesta, consulta enseguida y recupera el CAE sin facturar dos veces', async () => {
       await enable();
       arca.fail('FECAESolicitar', 'LOST_ANSWER');
       const first = await sell();
       await settle();
-      expect((await get(first)).factura?.status).toBe('PENDIENTE');
+      expect((await get(first)).factura?.status).toBe('AUTORIZADO');
+      expect(await summary()).toMatchObject({ pendingCount: 0, problem: null });
       expect(arca.vouchers).toHaveLength(1);
       await sell();
-      await retryNow();
+      await settle();
       expect(arca.vouchers).toHaveLength(2);
       expect((await get(first)).factura?.authorization).toMatchObject({
         number: 1,
@@ -382,6 +383,19 @@ describe('Emisión de comprobantes (e2e)', () => {
         caeExpiresAt: '2099-12-31',
       });
       expect(arca.count('FECompConsultar')).toBe(1);
+    });
+
+    it('si la consulta inmediata tampoco responde, lo resuelve el reintento', async () => {
+      await enable();
+      arca.fail('FECAESolicitar', 'LOST_ANSWER');
+      arca.fail('FECompConsultar', 'NO_ANSWER');
+      const venta = await sell();
+      await settle();
+      expect((await get(venta)).factura?.status).toBe('PENDIENTE');
+      await retryNow();
+      expect((await get(venta)).factura?.authorization?.number).toBe(1);
+      expect(arca.vouchers).toHaveLength(1);
+      expect(arca.count('FECompConsultar')).toBe(2);
     });
 
     it('si el pedido nunca llegó, usa el mismo número', async () => {
@@ -400,10 +414,10 @@ describe('Emisión de comprobantes (e2e)', () => {
       arca.fail('FECompConsultar', 'HTML');
       const venta = await sell();
       await settle();
-      await retryNow();
       expect((await get(venta)).factura?.status).toBe('PENDIENTE');
       await retryNow();
       expect((await get(venta)).factura?.authorization?.number).toBe(1);
+      expect(arca.count('FECompConsultar')).toBe(2);
     });
 
     it('la espera entre reintentos crece hasta 10 minutos', async () => {
@@ -622,6 +636,30 @@ describe('Emisión de comprobantes (e2e)', () => {
       expect((await summary(bearer)).pendingCount).toBe(0);
       const id = (await get(venta)).factura?.id;
       await call(bearer, 'post', `/facturacion/comprobantes/${id}/reintentar`, {}).expect(404);
+      await call(bearer, 'get', `/ventas/${venta.id}/ticket`).expect(404);
+    });
+
+    it('el dueño y el encargado reimprimen con CAE, también con el turno cerrado', async () => {
+      await enable();
+      const venta = await sell();
+      await settle();
+      const turnoId = (await call(cajero, 'get', '/pos/estado').expect(200)).body.turno.id;
+      await call(dueno, 'post', '/turnos/cerrar', { turnoId, countedCashCents: 100000 }).expect(
+        200,
+      );
+      for (const bearer of [dueno, encargado]) {
+        const ticket = VentaSchema.parse(
+          (await call(bearer, 'get', `/ventas/${venta.id}/ticket`).expect(200)).body,
+        );
+        expect(ticket.factura?.authorization).toMatchObject({
+          number: 1,
+          cae: arca.vouchers[0]?.cae,
+        });
+        expect(ticket.items).toHaveLength(1);
+      }
+      await call(cajero, 'get', `/ventas/${venta.id}/ticket`).expect(403);
+      const [row] = await list();
+      expect(row?.ventaId).toBe(venta.id);
     });
 
     it('otro comercio no ve ni toca los comprobantes', async () => {
@@ -634,6 +672,7 @@ describe('Emisión de comprobantes (e2e)', () => {
       await call(duenoB, 'post', `/facturacion/comprobantes/${id}/reintentar`, {}).expect(404);
       await call(duenoB, 'get', `/facturacion/comprobantes?after=${id}`).expect(200, []);
       await call(duenoB, 'post', '/facturacion/reintentar').expect(204);
+      await call(duenoB, 'get', `/ventas/${bad.id}/ticket`).expect(404);
       await call(duenoB, 'post', '/facturacion/probar').expect(409);
       await call(duenoB, 'put', '/facturacion/estado', { isEnabled: true }).expect(409);
       expect((await get(bad)).factura?.status).toBe('RECHAZADO');

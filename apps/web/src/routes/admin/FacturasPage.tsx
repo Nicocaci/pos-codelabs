@@ -1,11 +1,15 @@
-import { useState } from 'react';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CLASE_COMPROBANTE_NAMES,
+  ComercioSchema,
   ComprobanteRowSchema,
+  VentaSchema,
+  type ClaseComprobante,
   formatARS,
   type ComprobanteRow,
   type EstadoComprobante,
+  type Venta,
 } from '@codelabs-pos/shared';
 import { Link } from 'react-router';
 import { useSession } from '../../auth/session';
@@ -15,6 +19,7 @@ import { getJson, postJson } from '../../lib/api';
 import { NO_CUSTOMER, readCustomer, type CustomerInput } from '../../lib/customer';
 import { useResumenFacturas } from '../../lib/facturacion';
 import { formatDate } from '../../lib/forms';
+import { Ticket, TicketPrinter } from '../../pos/TicketPrinter';
 
 const PAGE_SIZE = 50;
 const DAY_MS = 86_400_000;
@@ -100,8 +105,15 @@ function Resumen() {
   );
 }
 
-function FacturaRow({ row }: { row: ComprobanteRow }) {
+function FacturaRow({
+  row,
+  onPrint,
+}: {
+  row: ComprobanteRow;
+  onPrint: (row: ComprobanteRow) => Promise<void>;
+}) {
   const [customer, setCustomer] = useState<CustomerInput>(row.customer ?? NO_CUSTOMER);
+  const print = useMutation({ mutationFn: () => onPrint(row) });
   const retry = useRetry(async () =>
     postJson(
       `/facturacion/comprobantes/${row.id}/reintentar`,
@@ -131,8 +143,16 @@ function FacturaRow({ row }: { row: ComprobanteRow }) {
           </p>
           {row.error && <p className="text-sm">{row.error}</p>}
         </div>
-        <p className="font-mono text-lg">{formatARS(row.totalCents)}</p>
+        <div className="flex items-center gap-4">
+          <p className="font-mono text-lg">{formatARS(row.totalCents)}</p>
+          {row.status === 'AUTORIZADO' && (
+            <Button variant="secondary" disabled={print.isPending} onClick={() => print.mutate()}>
+              Imprimir
+            </Button>
+          )}
+        </div>
       </div>
+      <ErrorText error={print.error} />
       {row.status === 'RECHAZADO' && (
         <div className="mt-4 max-w-md space-y-3">
           {row.customer && <CustomerFields value={customer} onChange={setCustomer} />}
@@ -148,6 +168,16 @@ function FacturaRow({ row }: { row: ComprobanteRow }) {
 
 export function FacturasPage() {
   const isOwner = useSession().user.role === 'DUENO';
+  const [toPrint, setToPrint] = useState<{ venta: Venta; kind: ClaseComprobante } | null>(null);
+  const endPrint = useCallback(() => setToPrint(null), []);
+  const comercio = useQuery({
+    queryKey: ['comercio'],
+    queryFn: () => getJson('/comercio', ComercioSchema),
+  });
+  const print = async ({ ventaId, kind }: ComprobanteRow) => {
+    const venta = await getJson(`/ventas/${ventaId}/ticket`, VentaSchema);
+    setToPrint({ venta, kind });
+  };
   const [filter, setFilter] = useState('TODOS');
   const facturas = useInfiniteQuery({
     queryKey: ['facturas', 'lista', filter],
@@ -190,7 +220,7 @@ export function FacturasPage() {
         <p className="text-bata/70">No hay comprobantes para mostrar.</p>
       )}
       {items.map((row) => (
-        <FacturaRow key={row.id} row={row} />
+        <FacturaRow key={row.id} row={row} onPrint={print} />
       ))}
       {facturas.hasNextPage && (
         <Button
@@ -200,6 +230,11 @@ export function FacturasPage() {
         >
           Ver más
         </Button>
+      )}
+      {toPrint && (
+        <TicketPrinter widthMm={comercio.data?.ticketWidthMm ?? 80} onDone={endPrint}>
+          <Ticket {...toPrint} />
+        </TicketPrinter>
       )}
     </section>
   );

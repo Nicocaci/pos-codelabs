@@ -1,13 +1,20 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { formatARS, formatQuantity, MEDIO_PAGO_NAMES, type Venta } from '@codelabs-pos/shared';
+import {
+  formatARS,
+  formatQuantity,
+  MEDIO_PAGO_NAMES,
+  type ClaseComprobante,
+  type Venta,
+} from '@codelabs-pos/shared';
 import { createPortal } from 'react-dom';
 import { formatDate } from '../lib/forms';
 import { findPrintable } from './factura';
 import { FiscalFooter, FiscalHeader } from './TicketFiscal';
 import { TicketRow } from './TicketRow';
 
-export function Ticket({ venta }: { venta: Venta }) {
-  const fiscal = findPrintable(venta);
+/** `kind` elige el comprobante; sin él, el último autorizado. */
+export function Ticket({ venta, kind }: { venta: Venta; kind?: ClaseComprobante }) {
+  const fiscal = findPrintable(venta, kind);
   const isCreditNote = fiscal?.comprobante.kind === 'NOTA_CREDITO';
   return (
     <>
@@ -82,14 +89,18 @@ export function TicketPrinter({
   useEffect(() => {
     if (hasPrinted.current || !ref.current) return;
     hasPrinted.current = true;
-    // El largo depende del contenido: sin esto el navegador cortaría en hojas.
-    const heightMm = Math.ceil(ref.current.offsetHeight * MM_PER_PX) + 5;
-    const style = document.createElement('style');
-    style.textContent = `@page { size: ${widthMm}mm ${Math.max(heightMm, widthMm)}mm; margin: 0; }`;
-    document.head.append(style);
-    window.print();
-    style.remove();
-    onDone();
+    const ticket = ref.current;
+    // Con la tipografía de reemplazo el largo medido no sería el real.
+    void (document.fonts?.ready ?? Promise.resolve()).then(() => {
+      // El largo depende del contenido: sin esto el navegador cortaría en hojas.
+      const heightMm = Math.ceil(ticket.offsetHeight * MM_PER_PX) + 5;
+      const style = document.createElement('style');
+      style.textContent = `@page { size: ${widthMm}mm ${Math.max(heightMm, widthMm)}mm; margin: 0; }`;
+      document.head.append(style);
+      window.print();
+      style.remove();
+      onDone();
+    });
   }, [widthMm, onDone]);
 
   return createPortal(

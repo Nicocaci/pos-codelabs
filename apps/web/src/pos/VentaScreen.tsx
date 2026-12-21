@@ -34,7 +34,7 @@ import {
 } from './cart';
 import { Cobro } from './Cobro';
 import { DiscountForm } from './DiscountForm';
-import { isWaitingFactura, waitForFactura } from './factura';
+import { waitForFactura } from './factura';
 import { useHotkeys } from './hotkeys';
 
 const AUTO_PRINT_KEY = 'pos-auto-print';
@@ -93,7 +93,7 @@ function QuantityInput({
 }
 
 /** Cómo va la factura de la última venta. */
-function FacturaStatus({ venta }: { venta: Venta }) {
+function FacturaStatus({ venta, isWaiting }: { venta: Venta; isWaiting: boolean }) {
   const { factura } = venta;
   if (!factura) return null;
   if (factura.authorization) {
@@ -106,7 +106,7 @@ function FacturaStatus({ venta }: { venta: Venta }) {
       </p>
     );
   }
-  if (isWaitingFactura(venta)) return <p className="text-sm text-bata/70">Pidiendo la factura…</p>;
+  if (isWaiting) return <p className="text-sm text-bata/70">Pidiendo la factura…</p>;
   return (
     <p className="text-sm text-alerta">
       {factura.status === 'RECHAZADO'
@@ -139,6 +139,7 @@ export function VentaScreen({
   const [notice, setNotice] = useState<string | null>(null);
   const [mode, setMode] = useState<'sale' | 'discount' | 'cancel'>('sale');
   const [lastSale, setLastSale] = useState<Venta | null>(null);
+  const [waitingId, setWaitingId] = useState<string | null>(null);
   const [autoPrint, setAutoPrint] = useState(() => localStorage.getItem(AUTO_PRINT_KEY) === '1');
   const [customer, setCustomer] = useState(NO_CUSTOMER);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -227,6 +228,15 @@ export function VentaScreen({
   const initialIds = useRef(cart.items.map((item) => item.productoId));
   useEffect(() => void refreshPrices(initialIds.current), [refreshPrices]);
 
+  // Se pide de nuevo: la factura pudo haber salido después del cobro.
+  const reprint = useMutation({
+    mutationFn: (venta: Venta) => getJson(`/ventas/${venta.id}`, VentaSchema).catch(() => venta),
+    onSuccess: (venta) => {
+      setLastSale((current) => (current?.id === venta.id ? venta : current));
+      onPrint(venta);
+      focusSearch();
+    },
+  });
   const charge = useMutation({
     mutationFn: (body: CreateVentaInput) => sendJson('POST', '/ventas', body, VentaSchema),
     onSuccess: (venta) => {
@@ -237,8 +247,10 @@ export function VentaScreen({
       setMode('sale');
       focusSearch();
       // Mientras sale la factura se puede seguir vendiendo.
+      setWaitingId(venta.factura?.status === 'PENDIENTE' ? venta.id : null);
       void waitForFactura(venta).then((ready) => {
         setLastSale((current) => (current?.id === ready.id ? ready : current));
+        setWaitingId((current) => (current === ready.id ? null : current));
         if (autoPrint) onPrint(ready);
       });
     },
@@ -489,8 +501,13 @@ export function VentaScreen({
                   Vuelto <span className="font-mono">{formatARS(lastSale.changeCents)}</span>
                 </p>
               )}
-              <FacturaStatus venta={lastSale} />
-              <Button className="w-full" variant="secondary" onClick={() => onPrint(lastSale)}>
+              <FacturaStatus venta={lastSale} isWaiting={waitingId === lastSale.id} />
+              <Button
+                className="w-full"
+                variant="secondary"
+                disabled={reprint.isPending}
+                onClick={() => reprint.mutate(lastSale)}
+              >
                 Imprimir ticket
               </Button>
             </div>

@@ -38,9 +38,16 @@
 }
 
 @media print {
+  /* Respaldo si el navegador ignora la hoja que arma TicketPrinter: sin márgenes no hay encabezados. */
+  @page {
+    margin: 0;
+  }
+
   html,
   body {
     height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
     background: white !important;
   }
 

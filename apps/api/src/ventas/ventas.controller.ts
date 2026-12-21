@@ -97,6 +97,16 @@ export class VentasController {
     return this.ventas.get(session, id);
   }
 
+  /** Desde el panel: cualquier venta del comercio, por ejemplo para reimprimir la factura. */
+  @Roles('DUENO', 'ENCARGADO')
+  @Get('ventas/:id/ticket')
+  getTicket(
+    @CurrentSession() session: ActiveSession,
+    @Param('id', IdPipe) id: string,
+  ): Promise<Venta> {
+    return this.ventas.getForPanel(session, id);
+  }
+
   @AnySession()
   @Post('ventas/:id/anular')
   @HttpCode(200)

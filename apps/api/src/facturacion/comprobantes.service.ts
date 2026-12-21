@@ -194,6 +194,7 @@ export class ComprobantesService {
       error: row.error,
       createdAt: row.createdAt.toISOString(),
       sucursalName: row.sucursal.name,
+      ventaId: row.ventaId,
       ventaNumber: row.venta.number,
       totalCents: row.totalCents,
       number:

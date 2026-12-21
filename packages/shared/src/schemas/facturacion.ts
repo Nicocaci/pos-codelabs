@@ -174,6 +174,7 @@ export const ComprobanteRowSchema = ComprobanteSchema.pick({
 }).extend({
   createdAt: z.iso.datetime(),
   sucursalName: z.string(),
+  ventaId: IdSchema,
   ventaNumber: z.int(),
   totalCents: z.int(),
   /** "B 00003-00000125"; null si todavía no tiene número. */

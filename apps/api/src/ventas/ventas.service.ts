@@ -215,11 +215,22 @@ export class VentasService {
     return rows.map(toSummary);
   }
 
-  async get(session: ActiveSession, id: string): Promise<Venta> {
-    const row = await this.tenant.db.venta.findFirst({
-      where: { id, sucursalId: session.sucursalId },
-      include: detailInclude,
-    });
+  get(session: ActiveSession, id: string): Promise<Venta> {
+    return this.find(session, { id, sucursalId: session.sucursalId });
+  }
+
+  /** El encargado con sucursal asignada solo ve las de la suya. */
+  getForPanel(session: ActiveSession, id: string): Promise<Venta> {
+    const { sucursalId } = session.currentUser;
+    return this.find(session, { id, ...(sucursalId ? { sucursalId } : {}) });
+  }
+
+  private async find(
+    session: ActiveSession,
+    where: { id: string; sucursalId?: string },
+  ): Promise<Venta> {
+    const { id } = where;
+    const row = await this.tenant.db.venta.findFirst({ where, include: detailInclude });
     if (!row) throw new NotFoundException('No encontramos esa venta.');
     return {
       ...toSummary(row),

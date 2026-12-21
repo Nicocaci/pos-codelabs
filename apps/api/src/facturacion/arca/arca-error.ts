@@ -15,7 +15,14 @@ export class ArcaError extends Error {
   constructor(
     readonly kind: 'UNAVAILABLE' | 'CONFIG',
     message: string,
-    readonly detail: { code?: string; cause?: unknown; retryAfterMs?: number } = {},
+    readonly detail: {
+      code?: string;
+      cause?: unknown;
+      retryAfterMs?: number;
+      /** Pedido que falló y cuánto tardó, para el log. */
+      action?: string;
+      elapsedMs?: number;
+    } = {},
   ) {
     super(message, { cause: detail.cause });
   }

@@ -33,6 +33,8 @@ const MIN_RETRY_MS = MINUTE;
 const MAX_RETRY_MS = 10 * MINUTE;
 /** Para productos, la fecha puede ser hasta 5 días anterior al pedido. */
 const MAX_DAYS_BACK = 5;
+/** Si la respuesta del CAE se pierde, se consulta enseguida: ARCA suele haberlo dado igual. */
+const RECHECK_MS = 1500;
 
 /** El comprobante no se puede emitir tal como está: queda rechazado, con el motivo. */
 class RejectedError extends Error {}
@@ -51,6 +53,20 @@ interface Draft extends Serie {
 const toDate = (day: string) => new Date(`${day}T00:00:00Z`);
 const daysBetween = (from: string, to: string) =>
   (toDate(to).getTime() - toDate(from).getTime()) / 86_400_000;
+
+/** Para el log: qué falló, sin datos del certificado ni del permiso de acceso. */
+function describeFailure({ message, detail }: ArcaError): string {
+  const { action, elapsedMs, code, cause } = detail;
+  return [
+    `ARCA: ${message}`,
+    action && `pedido ${action}`,
+    elapsedMs !== undefined && `${elapsedMs} ms`,
+    code && `código ${code}`,
+    cause instanceof Error && `causa: ${cause.message}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
 
 /** Serie de un comprobante que ya tiene número asignado. */
 function serieOf({ kind, letter, salesPoint }: Comprobante): Serie {
@@ -167,7 +183,8 @@ export class EmisionService implements OnModuleDestroy {
 
   private async saveProblem(error: unknown): Promise<void> {
     const isArca = error instanceof ArcaError;
-    if (!isArca) this.logger.error('Error inesperado al emitir', error);
+    if (isArca) this.logger.warn(describeFailure(error));
+    else this.logger.error('Error inesperado al emitir', error);
     const isBlocked = isArca && error.kind === 'CONFIG';
     const { failures } = await this.tenant.db.datosFiscales.findFirstOrThrow();
     const wait = Math.max(
@@ -198,7 +215,13 @@ export class EmisionService implements OnModuleDestroy {
       // Si ARCA objeta número o fecha, se intenta una vez más con la fecha de hoy.
       for (const usesToday of [false, true]) {
         const issueDate = await this.chooseDate(current, draft, usesToday);
-        if (await this.request(datos, current, draft, issueDate)) return;
+        const isDone = await this.request(datos, current, draft, issueDate).catch(
+          async (error: unknown) => {
+            if (await this.recheck(current.id, error)) return true;
+            throw error;
+          },
+        );
+        if (isDone) return;
         const pending = await this.tenant.db.comprobante.findUniqueOrThrow({
           where: { id: current.id },
         });
@@ -227,6 +250,17 @@ export class EmisionService implements OnModuleDestroy {
       found.issueDate === toIsoDay(row.issueDate);
     if (isOwn) await this.authorize(row.id, found);
     return isOwn;
+  }
+
+  /** El pedido del CAE quedó sin respuesta: a los segundos se pregunta si salió igual. */
+  private async recheck(id: string, error: unknown): Promise<boolean> {
+    if (!(error instanceof ArcaError) || error.kind !== 'UNAVAILABLE') return false;
+    const row = await this.tenant.db.comprobante.findUniqueOrThrow({ where: { id } });
+    if (row.status !== 'PENDIENTE' || row.number === null) return false;
+    this.logger.warn(`${describeFailure(error)}. Se consulta si el CAE salió igual.`);
+    await new Promise((resolve) => setTimeout(resolve, RECHECK_MS));
+    // Si tampoco responde, queda para el reintento, que vuelve a consultar.
+    return this.recover(row).catch(() => false);
   }
 
   /** ARCA no usó ese número: se libera para el próximo pedido. */

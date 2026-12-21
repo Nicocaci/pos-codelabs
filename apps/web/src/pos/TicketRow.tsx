@@ -10,9 +10,12 @@ export function TicketRow({
   strong?: boolean;
 }) {
   return (
-    <p className={`flex justify-between gap-2 ${strong ? 'text-[1.3em] font-bold' : ''}`}>
-      <span>{label}</span>
-      <span className="whitespace-nowrap">{formatARS(cents)}</span>
+    // En 58 mm, si no entran juntos, el importe baja entero a la línea siguiente.
+    <p
+      className={`flex flex-wrap justify-between gap-x-2 ${strong ? 'text-[1.3em] font-bold' : ''}`}
+    >
+      <span className="wrap-break-word">{label}</span>
+      <span className="ml-auto whitespace-nowrap">{formatARS(cents)}</span>
     </p>
   );
 }

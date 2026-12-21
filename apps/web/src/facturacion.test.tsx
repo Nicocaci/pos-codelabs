@@ -83,13 +83,18 @@ const resumen: ResumenComprobantes = {
 /** Texto del ticket en el momento de imprimir. */
 let printed: string[] = [];
 let hasQr = false;
+/** Ancho de la hoja que se pidió al imprimir. */
+let widths: string[] = [];
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   printed = [];
   hasQr = false;
+  widths = [];
   vi.stubGlobal('print', () => {
     const ticket = document.querySelector('.ticket');
+    const page = [...document.querySelectorAll('style')].at(-1)?.textContent ?? '';
+    widths.push(/size: (\S+)/.exec(page)?.[1] ?? '');
     printed.push(ticket?.textContent ?? '');
     hasQr = Boolean(ticket?.querySelector('svg path')?.getAttribute('d'));
   });
@@ -145,18 +150,49 @@ describe('Factura al cobrar', () => {
     expect(hasQr).toBe(true);
   });
 
-  it('si ARCA no responde, imprime enseguida y avisa que quedó pendiente', async () => {
+  it('sigue esperando aunque la api haya programado un reintento', async () => {
     localStorage.setItem('pos-auto-print', '1');
     const delayed = { ...venta, factura: { ...pending, isDelayed: true } };
-    mockApi({ ...base, 'POST /ventas': () => json(delayed, 201) });
+    let polls = 0;
+    mockApi({
+      ...base,
+      'POST /ventas': () => json(delayed, 201),
+      [`GET /ventas/${venta.id}`]: () =>
+        json((polls += 1) < 3 ? delayed : { ...venta, factura: issued }),
+    });
     renderApp('/pos');
     await scan();
     charge();
-    expect(await screen.findByText(/La factura quedó pendiente/)).toBeInTheDocument();
-    await waitFor(() => expect(printed).toHaveLength(1));
+    expect(await screen.findByText('Pidiendo la factura…')).toBeInTheDocument();
+    await waitFor(() => expect(printed).toHaveLength(1), { timeout: 4000 });
+    expect(printed[0]).toContain('CAE N.º 70417054367476');
+    expect(screen.getByText('00003-00000125')).toBeInTheDocument();
+  });
+
+  it('si el CAE no llega en 5 segundos, imprime en trámite; al reimprimir sale con CAE', async () => {
+    localStorage.setItem('pos-auto-print', '1');
+    let current = venta;
+    mockApi({
+      ...base,
+      'POST /ventas': () => json(venta, 201),
+      [`GET /ventas/${venta.id}`]: () => json(current),
+    });
+    renderApp('/pos');
+    await scan();
+    const start = Date.now();
+    charge();
+    await waitFor(() => expect(printed).toHaveLength(1), { timeout: 8000 });
+    expect(Date.now() - start).toBeGreaterThanOrEqual(4900);
     expect(printed[0]).toContain('No válido como factura');
     expect(printed[0]).toContain('en trámite');
-  });
+    expect(screen.getByText(/La factura quedó pendiente/)).toBeInTheDocument();
+
+    current = { ...venta, factura: issued };
+    fireEvent.click(screen.getByRole('button', { name: 'Imprimir ticket' }));
+    await waitFor(() => expect(printed).toHaveLength(2));
+    expect(printed[1]).toContain('CAE N.º 70417054367476');
+    expect(hasQr).toBe(true);
+  }, 12_000);
 
   it('la venta anulada imprime la nota de crédito, y la de prueba lo aclara', async () => {
     const notaCredito: Comprobante = { ...issued, kind: 'NOTA_CREDITO', isTest: true };
@@ -303,6 +339,7 @@ describe('Panel de facturación', () => {
       error: 'Documento inexistente (código 10015)',
       createdAt: venta.createdAt,
       sucursalName: 'Centro',
+      ventaId: venta.id,
       ventaNumber: 12,
       totalCents: 1_000_000_000,
       number: null,
@@ -336,6 +373,45 @@ describe('Panel de facturación', () => {
     change('Número del cliente', '30123456');
     fireEvent.click(screen.getByRole('button', { name: 'Volver a intentar' }));
     await waitFor(() => expect(sent).toEqual([{ customer: { type: 'DNI', number: '30123456' } }]));
+  });
+
+  it('reimprime desde Comprobantes el comprobante elegido, con el ancho del comercio', async () => {
+    const notaCredito: Comprobante = { ...issued, id: id(2), kind: 'NOTA_CREDITO' };
+    const voided = { at: venta.createdAt, userName: 'Ana', reason: 'Error' };
+    const row = (kind: Comprobante['kind'], rowId: string): ComprobanteRow => ({
+      id: rowId,
+      kind,
+      status: 'AUTORIZADO',
+      isTest: false,
+      customer: null,
+      error: null,
+      createdAt: venta.createdAt,
+      sucursalName: 'Centro',
+      ventaId: venta.id,
+      ventaNumber: 12,
+      totalCents: venta.totalCents,
+      number: kind === 'FACTURA' ? 'B 00003-00000125' : 'B 00003-00000001',
+      cae: '70417054367476',
+    });
+    mockApi({
+      ...base,
+      'GET /comercio': () =>
+        json({ id: id(1), name: 'Kiosco', ticketWidthMm: 58, cashierDiscountPercent: 10 }),
+      'GET /facturacion/comprobantes?filter=TODOS': () =>
+        json([row('NOTA_CREDITO', notaCredito.id), row('FACTURA', issued.id)]),
+      [`GET /ventas/${venta.id}/ticket`]: () =>
+        json({ ...venta, factura: issued, notaCredito, voided }),
+    });
+    renderApp('/admin/facturacion');
+    const buttons = await screen.findAllByRole('button', { name: 'Imprimir' });
+    fireEvent.click(buttons[1] as HTMLElement);
+    await waitFor(() => expect(printed).toHaveLength(1));
+    expect(printed[0]).toContain('Factura B');
+    expect(printed[0]).not.toContain('Nota de crédito');
+    expect(widths).toEqual(['58mm']);
+    fireEvent.click(buttons[0] as HTMLElement);
+    await waitFor(() => expect(printed).toHaveLength(2));
+    expect(printed[1]).toContain('Nota de crédito B');
   });
 
   it('el encargado ve los comprobantes pero no la configuración', async () => {

@@ -95,7 +95,7 @@ packages/
 ### Decisiones
 
 - **Se factura toda venta**, sin preguntar, mientras el dueño tenga la facturación activa y la sucursal tenga punto de venta. Factura A queda afuera por ahora.
-- **Emisión en segundo plano**: el comprobante se guarda `PENDIENTE` en la misma transacción que la venta y `EmisionService` lo emite después del commit, de a uno por comercio. La caja espera hasta 10 segundos para imprimir; si no llega, el ticket sale como no válido como factura.
+- **Emisión en segundo plano**: el comprobante se guarda `PENDIENTE` en la misma transacción que la venta y `EmisionService` lo emite después del commit, de a uno por comercio. Si la respuesta del CAE se pierde, a los segundos se consulta si salió igual. La caja espera el CAE hasta 5 segundos para imprimir; si no llega, el ticket sale como no válido como factura y se reimprime después desde la caja o desde Facturación.
 - **Estados**: `PENDIENTE`, `AUTORIZADO`, `RECHAZADO` (se corrige y reintenta a mano) y `CANCELADO` (la venta se anuló antes de salir). Un error de configuración frena todo el comercio hasta corregirlo; si ARCA no responde, se reintenta solo.
 - **Sin duplicados**: el número se guarda antes de pedir el CAE. Si la respuesta se pierde, primero se consulta ese número en ARCA.
 - **Anular una venta facturada** genera su nota de crédito por el total.
