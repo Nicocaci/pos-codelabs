@@ -14,7 +14,7 @@ El MVP es la versión mínima que un comercio puede usar todos los días: cargar
 - [x] 2. **Catálogo**: productos, códigos de barra, rubros, proveedores, stock por sucursal, importación por Excel y aumentos masivos (por %, rubro o proveedor)
 - [x] 3. **Punto de venta**: escaneo o búsqueda, carrito, descuentos, medios de pago (efectivo, QR, débito/crédito como registro manual, transferencia) y ticket
 - [x] 4. **Caja**: arqueo detallado, ingresos y retiros de efectivo (la apertura y el cierre mínimos están en el 3)
-- [ ] 5. **Facturación ARCA**: factura B y C, nota de crédito. Primero en homologación
+- [x] 5. **Facturación ARCA**: factura B y C, nota de crédito. Primero en homologación
 - [ ] 6. **Mercado Pago**: QR dinámico con confirmación automática por webhook
 - [ ] 7. **Reportes básicos**: ventas por día, producto, medio de pago y cajero
 
