@@ -40,6 +40,8 @@ export class FakeArca {
   calls: Method[] = [];
   /** Puntos de venta dados de alta. Vacío: cualquiera. */
   salesPoints: string[] = [];
+  /** Como responde el servidor real; el manual define FEDetResponse. */
+  detailTag: 'FECAEDetResponse' | 'FEDetResponse' = 'FECAEDetResponse';
   private tickets = new Map<string, number>();
   private faults: { method: Method; fault: Fault }[] = [];
   private holds: { method: Method; arrived: () => void; released: Promise<void> }[] = [];
@@ -74,6 +76,7 @@ export class FakeArca {
     this.vouchers = [];
     this.calls = [];
     this.salesPoints = [];
+    this.detailTag = 'FECAEDetResponse';
     this.tickets.clear();
     this.faults = [];
     this.holds = [];
@@ -189,9 +192,9 @@ export class FakeArca {
     if (problem) {
       const [code, message] = problem;
       return (
-        '<FeCabResp><Resultado>R</Resultado></FeCabResp><FeDetResp><FEDetResponse>' +
+        `<FeCabResp><Resultado>R</Resultado></FeCabResp><FeDetResp><${this.detailTag}>` +
         `<Resultado>R</Resultado><CAE></CAE><CAEFchVto></CAEFchVto><Obs><Observaciones><Code>${code}</Code>` +
-        `<Msg>${message}</Msg></Observaciones></Obs></FEDetResponse></FeDetResp>`
+        `<Msg>${message}</Msg></Observaciones></Obs></${this.detailTag}></FeDetResp>`
       );
     }
     const voucher: FakeVoucher = {
@@ -207,9 +210,9 @@ export class FakeArca {
     };
     this.vouchers.push(voucher);
     return (
-      '<FeCabResp><Resultado>A</Resultado></FeCabResp><FeDetResp><FEDetResponse>' +
+      `<FeCabResp><Resultado>A</Resultado></FeCabResp><FeDetResp><${this.detailTag}>` +
       `<Resultado>A</Resultado><CAE>${voucher.cae}</CAE><CAEFchVto>20991231</CAEFchVto>` +
-      '</FEDetResponse></FeDetResp>'
+      `</${this.detailTag}></FeDetResp>`
     );
   }
 

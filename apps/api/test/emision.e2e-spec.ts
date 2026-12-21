@@ -343,6 +343,28 @@ describe('Emisión de comprobantes (e2e)', () => {
     });
   });
 
+  describe('respuesta del CAE', () => {
+    it.each(['FECAEDetResponse', 'FEDetResponse'] as const)(
+      'lee el detalle como %s, sin tener que consultar después',
+      async (tag) => {
+        await enable();
+        arca.detailTag = tag;
+        const venta = await sell();
+        await settle();
+        expect((await get(venta)).factura?.authorization?.cae).toBe(arca.vouchers[0]?.cae);
+        expect(arca.count('FECompConsultar')).toBe(0);
+      },
+    );
+
+    it('lee el rechazo con cualquiera de las dos etiquetas', async () => {
+      await enable();
+      arca.detailTag = 'FEDetResponse';
+      const venta = await sell({ customer: { type: 'DNI', number: '99999999' } });
+      await settle();
+      expect((await get(venta)).factura).toMatchObject({ status: 'RECHAZADO' });
+    });
+  });
+
   describe('cuando ARCA falla', () => {
     it('la venta se guarda igual y la factura sale en el reintento', async () => {
       await enable();

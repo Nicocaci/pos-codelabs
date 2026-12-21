@@ -194,7 +194,11 @@ export async function requestCae(auth: WsfeAuth, request: CaeRequest): Promise<C
       },
     },
   });
-  const detail = children(child(result, 'FeDetResp'), 'FEDetResponse')[0] ?? {};
+  // El servidor responde FECAEDetResponse, como los ejemplos del manual; la definición del
+  // manual dice FEDetResponse. Se aceptan las dos.
+  const details = child(result, 'FeDetResp');
+  const detail =
+    children(details, 'FECAEDetResponse')[0] ?? children(details, 'FEDetResponse')[0] ?? {};
   const cae = text(detail, 'CAE');
   if (text(detail, 'Resultado') === 'A' && cae) {
     return {
