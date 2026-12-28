@@ -3,7 +3,16 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 type Action =
-  'create' | 'get' | 'cancel' | 'refund' | 'store' | 'findStore' | 'pos' | 'token' | 'cities';
+  | 'create'
+  | 'get'
+  | 'cancel'
+  | 'refund'
+  | 'store'
+  | 'findStore'
+  | 'pos'
+  | 'token'
+  | 'me'
+  | 'cities';
 type Fault =
   /** No llega a procesar el pedido. */
   | 'NO_ANSWER'
@@ -43,6 +52,7 @@ export class FakeMp {
   tokens = new Set([FakeMp.TOKEN]);
   /** Cuenta que autoriza al volver de Mercado Pago. */
   sellerId = 777;
+  sellerTags = ['test_user', 'normal'];
   tokenRequests: Record<string, unknown>[] = [];
   /** `code_challenge` de la última autorización. */
   challenge = '';
@@ -89,6 +99,7 @@ export class FakeMp {
     this.faults = [];
     this.tokens = new Set([FakeMp.TOKEN]);
     this.sellerId = 777;
+    this.sellerTags = ['test_user', 'normal'];
     this.tokenRequests = [];
     this.challenge = '';
   }
@@ -130,7 +141,9 @@ export class FakeMp {
             ? 'pos'
             : route === 'POST /oauth/token'
               ? 'token'
-              : 'create';
+              : route === 'GET /users/me'
+                ? 'me'
+                : 'create';
     this.calls.push(action);
     const index = this.faults.findIndex((item) => item.action === action);
     const fault = index < 0 ? undefined : this.faults.splice(index, 1)[0]?.fault;
@@ -163,6 +176,9 @@ export class FakeMp {
   ): Answer {
     const { orderId, userId, found, key, body } = input;
     if (action === 'token') return this.giveToken(body);
+    if (action === 'me') {
+      return { status: 200, body: { id: this.sellerId, tags: this.sellerTags } };
+    }
     if (action === 'findStore') {
       const index = this.stores.findIndex(
         (store) => store.externalId === found && store.userId === userId,
@@ -238,7 +254,7 @@ export class FakeMp {
         refresh_token: this.refreshToken,
         user_id: this.sellerId,
         expires_in: 15_552_000,
-        live_mode: false,
+        live_mode: true,
       },
     };
   }

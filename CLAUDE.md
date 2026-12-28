@@ -121,7 +121,7 @@ packages/
 - **Cierre de caja**: no se cierra con un cobro sin terminar. Si ya venció y no se pudo confirmar, solo dueño o encargado.
 - **Para resolver**: si entra un pago y la venta no se puede guardar (caja cerrada, importe distinto), el cobro queda `PARA_RESOLVER`. Nunca se descarta un pago. El dueño o el encargado (de esa sucursal) decide desde el panel: guardar la venta en el turno abierto de la misma caja, devolver el dinero o marcarlo como resuelto a mano, con nota.
 - **QR en curso**: si se cierra la ventana con un QR a la vista, al reabrir la caja aparece para seguir esperándolo o cancelarlo.
-- **Conexión**: OAuth (con PKCE) y una sola aplicación de Codelabs. El dueño autoriza desde el panel; no se copian tokens a mano. El token dura 180 días y se renueva solo 30 días antes; si no se puede, el panel pide reconectar. Fuera de producción se piden siempre credenciales de prueba.
+- **Conexión**: OAuth (con PKCE) y una sola aplicación de Codelabs. El dueño autoriza desde el panel; no se copian tokens a mano. El token dura 180 días y se renueva solo 30 días antes; si no se puede, el panel pide reconectar. Fuera de producción solo se aceptan usuarios de prueba (con credenciales normales: las orders con QR rechazan las de tipo `TEST`).
 - **Sucursales y cajas**: el dueño carga la dirección real de cada sucursal. Mercado Pago exige coordenadas y una ciudad de su lista. Las cajas nuevas se crean solas.
 - **Devolución**: anular una venta con QR confirmado devuelve el pago completo, solo dueño o encargado. El pedido se guarda con la anulación y se reintenta solo; si Mercado Pago lo rechaza, queda para resolver.
 

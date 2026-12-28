@@ -113,6 +113,16 @@ export class MpApi {
     return status;
   }
 
+  /** Usuario de prueba: opera con credenciales normales, pero con dinero ficticio. */
+  async isTestUser(): Promise<boolean> {
+    const { tags } = await this.request({
+      method: 'GET',
+      path: '/users/me',
+      schema: z.object({ tags: z.array(z.string()) }),
+    });
+    return tags.includes('test_user');
+  }
+
   /** Si la sucursal ya estaba creada, devuelve la que hay. */
   async createStore(
     userId: string,

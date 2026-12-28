@@ -48,9 +48,9 @@ export class CuentasService {
   }
 
   /** Guarda la cuenta que autorizó el dueño. */
-  async save(comercioId: string, token: MpToken): Promise<void> {
+  async save(comercioId: string, token: MpToken, isTest: boolean): Promise<void> {
     const mpUserId = token.user_id;
-    const data = { mpUserId, isTest: token.live_mode === false, ...this.seal(comercioId, token) };
+    const data = { mpUserId, isTest, ...this.seal(comercioId, token) };
     await this.tenant.db.$transaction(async (tx) => {
       const current = await tx.cuentaMercadoPago.findFirst();
       if (current && current.mpUserId !== mpUserId) {

@@ -22,7 +22,7 @@ import { ENV, type Env } from '../config/env';
 import { Prisma } from '../generated/prisma/client';
 import { TenantPrismaService } from '../tenant/tenant-prisma.service';
 import { CuentasService } from './cuentas.service';
-import { MP_API_URL } from './mercado-pago/mp-api';
+import { MP_API_URL, MpApi } from './mercado-pago/mp-api';
 import { describeMpError, MpError } from './mercado-pago/mp-error';
 import { buildAuthorizationUrl, exchangeCode, randomToken } from './mercado-pago/mp-oauth';
 
@@ -118,11 +118,18 @@ export class ConexionService {
       exchangeCode(this.apiUrl, app, {
         code: input.code,
         codeVerifier: this.secrets.open(pedido.codeVerifier, comercioId),
-        // Fuera de producción nunca se cobra de verdad.
-        isTest: this.env.NODE_ENV !== 'production',
       }),
     );
-    await this.cuentas.save(comercioId, token);
+    const isTest = await this.callMp('Consultar la cuenta', () =>
+      new MpApi(this.apiUrl, token.access_token).isTestUser(),
+    );
+    // Fuera de producción nunca se cobra de verdad.
+    if (!isTest && this.env.NODE_ENV !== 'production') {
+      throw new ConflictException(
+        'Esa cuenta es real, y este sistema es de prueba. Entrá con la cuenta vendedora de prueba.',
+      );
+    }
+    await this.cuentas.save(comercioId, token, isTest);
     // Al reconectar, las direcciones ya están. Si falla, la cuenta queda conectada igual.
     await this.callMp('Crear las sucursales', () => this.cuentas.createMissing()).catch(
       (error: unknown) => {

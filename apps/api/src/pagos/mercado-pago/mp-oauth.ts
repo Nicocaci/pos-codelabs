@@ -10,7 +10,6 @@ const TokenSchema = z.object({
   refresh_token: z.string().min(1).nullish(),
   user_id: z.union([z.string(), z.number()]).transform(String),
   expires_in: z.number().positive(),
-  live_mode: z.boolean().nullish(),
 });
 export type MpToken = z.infer<typeof TokenSchema>;
 
@@ -48,14 +47,15 @@ const requestToken = (baseUrl: string, app: MpApp, body: object) =>
 export const exchangeCode = (
   baseUrl: string,
   app: MpApp,
-  input: { code: string; codeVerifier: string; isTest: boolean },
+  input: { code: string; codeVerifier: string },
 ): Promise<MpToken> =>
   requestToken(baseUrl, app, {
     grant_type: 'authorization_code',
     code: input.code,
     code_verifier: input.codeVerifier,
     redirect_uri: app.redirectUri,
-    ...(input.isTest ? { test_token: 'true' } : {}),
+    // Sin `test_token`: las orders con QR rechazan esas credenciales. Se prueba con un usuario
+    // de prueba y credenciales normales.
   });
 
 export const refreshToken = (baseUrl: string, app: MpApp, token: string): Promise<MpToken> =>

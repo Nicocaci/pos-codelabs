@@ -103,7 +103,8 @@ describe('Cuenta de Mercado Pago, devoluciones y pagos para resolver (e2e)', () 
         isTest: true,
         problem: null,
       });
-      expect(mp.tokenRequests[0]).toMatchObject({ test_token: 'true' });
+      // Las orders con QR no aceptan credenciales de tipo TEST.
+      expect(mp.tokenRequests[0]).not.toHaveProperty('test_token');
       const cuenta = await prisma.cuentaMercadoPago.findFirstOrThrow();
       expect(JSON.stringify(cuenta)).not.toMatch(/APP_USR|TG-/);
 
@@ -136,6 +137,12 @@ describe('Cuenta de Mercado Pago, devoluciones y pagos para resolver (e2e)', () 
       mp.fail('token', { status: 400, code: 'invalid_grant' });
       await authorize(state).expect(409);
       expect((await get()).account).toBeNull();
+    });
+
+    it('fuera de producción no acepta una cuenta real', async () => {
+      mp.sellerTags = ['normal'];
+      expect(message(await authorize((await start()).state).expect(409))).toMatch(/es real/);
+      expect(await prisma.cuentaMercadoPago.count()).toBe(0);
     });
 
     it('una ciudad que no existe se rechaza y se puede corregir', async () => {
