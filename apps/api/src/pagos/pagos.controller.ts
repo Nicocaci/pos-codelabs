@@ -73,6 +73,7 @@ export class PagosController {
       throw new UnauthorizedException('Firma inválida.');
     }
     if (query['type'] !== 'order' || !dataId) return;
+    this.logger.log(`Aviso de Mercado Pago por la order ${dataId}`);
     try {
       await this.cobros.syncOrder(dataId.toUpperCase());
     } catch (error) {
