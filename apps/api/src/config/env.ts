@@ -13,6 +13,8 @@ export const EnvSchema = z.object({
       (value) => Buffer.from(value, 'base64url').length === 32,
       'Tienen que ser 32 bytes en base64url',
     ),
+  /** Clave del webhook de Mercado Pago. Sin ella se rechazan los avisos y los pagos se consultan. */
+  MP_WEBHOOK_SECRET: z.string().optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

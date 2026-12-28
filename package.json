@@ -22,7 +22,8 @@
     "db:seed": "pnpm --filter @codelabs-pos/api db:seed",
     "db:studio": "pnpm --filter @codelabs-pos/api db:studio",
     "comercio:crear": "pnpm --filter @codelabs-pos/api comercio:crear",
-    "dueno:resetear": "pnpm --filter @codelabs-pos/api dueno:resetear"
+    "dueno:resetear": "pnpm --filter @codelabs-pos/api dueno:resetear",
+    "mp:conectar-prueba": "pnpm --filter @codelabs-pos/api mp:conectar-prueba"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -8,6 +8,7 @@ import { hashSecret } from '../src/common/hash';
 import { createComercio } from '../src/comercios/create-comercio';
 import { loadEnv } from '../src/config/env';
 import { ARCA_ENDPOINTS, type ArcaEndpoints } from '../src/facturacion/arca/endpoints';
+import { MP_API_URL } from '../src/pagos/mercado-pago/mp-api';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 export const PASSWORD = 'Clave1234';
@@ -19,10 +20,15 @@ const NO_ARCA: ArcaEndpoints = {
   PRODUCCION: { wsaa: 'http://127.0.0.1:1', wsfe: 'http://127.0.0.1:1' },
 };
 
-export async function createTestApp(arca = NO_ARCA) {
+/** Tampoco se llega al Mercado Pago real. */
+const NO_MP = 'http://127.0.0.1:1';
+
+export async function createTestApp(arca = NO_ARCA, mpUrl = NO_MP) {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ARCA_ENDPOINTS)
     .useValue(arca)
+    .overrideProvider(MP_API_URL)
+    .useValue(mpUrl)
     .compile();
   const app = moduleRef.createNestApplication();
   setupApp(app, loadEnv());

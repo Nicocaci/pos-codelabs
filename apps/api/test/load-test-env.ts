@@ -9,6 +9,7 @@ export function loadTestEnv(): void {
   const file = resolve(__dirname, '../.env.test');
   if (existsSync(file)) process.loadEnvFile(file);
   process.env['NODE_ENV'] = 'test';
+  process.env['MP_WEBHOOK_SECRET'] = 'secreto-del-webhook';
 
   const url = process.env['DATABASE_URL'];
   if (!url || !/\/[\w-]*test[\w-]*(\?|$)/.test(url)) {

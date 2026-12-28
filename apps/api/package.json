@@ -18,7 +18,8 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "comercio:crear": "tsx --conditions=source src/cli/create-comercio.ts",
-    "dueno:resetear": "tsx --conditions=source src/cli/reset-owner-password.ts"
+    "dueno:resetear": "tsx --conditions=source src/cli/reset-owner-password.ts",
+    "mp:conectar-prueba": "tsx --conditions=source src/cli/connect-mp-test.ts"
   },
   "dependencies": {
     "@codelabs-pos/shared": "workspace:*",
