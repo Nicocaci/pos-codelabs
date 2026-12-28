@@ -10,6 +10,9 @@ export function loadTestEnv(): void {
   if (existsSync(file)) process.loadEnvFile(file);
   process.env['NODE_ENV'] = 'test';
   process.env['MP_WEBHOOK_SECRET'] = 'secreto-del-webhook';
+  process.env['MP_CLIENT_ID'] = '1234';
+  process.env['MP_CLIENT_SECRET'] = 'secreto-de-la-app';
+  process.env['MP_REDIRECT_URI'] = 'https://pos.test/admin/mercado-pago/autorizar';
 
   const url = process.env['DATABASE_URL'];
   if (!url || !/\/[\w-]*test[\w-]*(\?|$)/.test(url)) {

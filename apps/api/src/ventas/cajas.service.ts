@@ -108,7 +108,10 @@ export class CajasService {
       ticketWidthMm: session.comercio.ticketWidthMm,
       maxDiscountPercent: maxDiscountPercent(session),
       isInvoicing: await this.comprobantes.isInvoicing(session),
-      isQrAutomatic: Boolean(mpPosId) && (await this.tenant.db.cuentaMercadoPago.count()) > 0,
+      isQrAutomatic:
+        Boolean(mpPosId) &&
+        (await this.tenant.db.cuentaMercadoPago.count({ where: { accessToken: { not: null } } })) >
+          0,
     };
   }
 

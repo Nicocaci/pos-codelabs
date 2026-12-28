@@ -1,9 +1,9 @@
 import type { SecretBox } from '../common/secret-box';
 import type { PrismaClient } from '../generated/prisma/client';
-import { MpApi, type MpLocation } from './mercado-pago/mp-api';
+import { MpApi, toExternalId, type MpStoreLocation } from './mercado-pago/mp-api';
 
 /** Mercado Pago exige una ubicación real. En las pruebas todas las sucursales usan esta. */
-const TEST_LOCATION: MpLocation = {
+const TEST_LOCATION: MpStoreLocation = {
   street_name: 'Avenida Corrientes',
   street_number: '1000',
   city_name: 'San Nicolás',
@@ -11,9 +11,6 @@ const TEST_LOCATION: MpLocation = {
   latitude: -34.603738,
   longitude: -58.38157,
 };
-
-/** Los identificadores que elegimos nosotros solo admiten letras y números. */
-const toExternalId = (id: string) => id.replaceAll('-', '');
 
 /**
  * Conecta un comercio con una cuenta de prueba y crea allá sus sucursales y cajas. Se puede
@@ -52,14 +49,23 @@ export async function connectTestAccount(
     for (const caja of sucursal.cajas) {
       const mpPosId = toExternalId(caja.id);
       if (!caja.mpPosId) {
-        await api.createPos({ externalId: mpPosId, storeId });
+        await api.createPos({ externalId: mpPosId, storeId, name: caja.name });
         await prisma.caja.update({ where: { id: caja.id }, data: { mpPosId } });
       }
       names.push(`${sucursal.name} · ${caja.name}`);
     }
   }
 
-  const data = { mpUserId, isTest: true, accessToken: secrets.seal(accessToken, comercioId) };
+  const data = {
+    mpUserId,
+    isTest: true,
+    accessToken: secrets.seal(accessToken, comercioId),
+    // El token cargado a mano no se renueva.
+    refreshToken: null,
+    expiresAt: null,
+    renewAt: null,
+    problem: null,
+  };
   await prisma.cuentaMercadoPago.upsert({
     where: { comercioId },
     create: { ...data, comercioId },

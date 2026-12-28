@@ -21,6 +21,7 @@ import { StockService } from '../catalogo/stock.service';
 import { ComprobantesService } from '../facturacion/comprobantes.service';
 import { EmisionService } from '../facturacion/emision.service';
 import { Prisma } from '../generated/prisma/client';
+import { DevolucionesService } from '../pagos/devoluciones.service';
 import { TenantPrismaService, type TenantTx } from '../tenant/tenant-prisma.service';
 import { maxDiscountPercent } from './cajas.service';
 import type { PreparedSale } from './prepared-sale';
@@ -34,7 +35,7 @@ export const summaryInclude = {
   usuario: true,
   voidedBy: true,
   pagos: { orderBy: { method: 'asc' } },
-  cobroQr: { select: { id: true } },
+  cobroQr: { select: { refundStatus: true, refundError: true, resolvedAt: true } },
 } satisfies Prisma.VentaInclude;
 const detailInclude = {
   ...summaryInclude,
@@ -50,6 +51,13 @@ export type SaleOrigin = Pick<ActiveSession, 'comercioId' | 'sucursalId' | 'curr
 };
 
 type SummaryRow = Prisma.VentaGetPayload<{ include: typeof summaryInclude }>;
+
+function toDevolucion(cobro: SummaryRow['cobroQr']): VentaSummary['devolucion'] {
+  if (!cobro?.refundStatus) return null;
+  // Una que falló y se arregló a mano ya no necesita nada.
+  if (cobro.resolvedAt) return { status: 'HECHA', error: null };
+  return { status: cobro.refundStatus, error: cobro.refundError };
+}
 
 export function toSummary(row: SummaryRow): VentaSummary {
   return {
@@ -68,6 +76,7 @@ export function toSummary(row: SummaryRow): VentaSummary {
       : row.pagos.some(({ method }) => method === 'QR')
         ? 'MANUAL'
         : null,
+    devolucion: toDevolucion(row.cobroQr),
     voided: row.voidedAt && {
       at: row.voidedAt.toISOString(),
       userName: row.voidedBy?.name ?? '',
@@ -84,6 +93,7 @@ export class VentasService {
     private readonly stock: StockService,
     private readonly comprobantes: ComprobantesService,
     private readonly emision: EmisionService,
+    private readonly devoluciones: DevolucionesService,
   ) {}
 
   /** Guarda la venta completa o nada. Con un `requestId` repetido devuelve la ya guardada. */
@@ -291,7 +301,7 @@ export class VentasService {
     const { comercioId, sucursalId, currentUserId: usuarioId } = session;
     const found = await this.tenant.db.venta.findFirst({ where: { id, sucursalId } });
     if (!found) throw new NotFoundException('No encontramos esa venta.');
-    await this.tenant.db.$transaction(async (tx) => {
+    const refund = await this.tenant.db.$transaction(async (tx) => {
       await this.turnos.lock(tx, found.turnoId);
       // Con el turno bloqueado, dos anulaciones simultáneas pasan de a una.
       const { count } = await tx.venta.updateMany({
@@ -328,8 +338,11 @@ export class VentasService {
         })),
       });
       await this.comprobantes.voidForVenta(tx, id);
+      return this.devoluciones.requestForVenta(tx, id, usuarioId);
     }, SALE_TRANSACTION);
     void this.emision.run(comercioId);
+    // Si falla no se pierde: queda pedida y se reintenta.
+    if (refund) await this.devoluciones.run(refund);
     return this.get(session, id);
   }
 }

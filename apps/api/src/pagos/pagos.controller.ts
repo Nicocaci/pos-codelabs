@@ -11,7 +11,12 @@ import {
   Query,
   UnauthorizedException,
 } from '@nestjs/common';
-import { CreateVentaSchema, type CobroQr, type CreateVenta } from '@codelabs-pos/shared';
+import {
+  CreateVentaSchema,
+  type CobroEnCurso,
+  type CobroQr,
+  type CreateVenta,
+} from '@codelabs-pos/shared';
 import { AnySession, CurrentSession, Public } from '../auth/access';
 import type { ActiveSession } from '../auth/sessions.service';
 import { IdPipe, ZodPipe } from '../common/zod.pipe';
@@ -35,6 +40,12 @@ export class PagosController {
     @Body(new ZodPipe(CreateVentaSchema)) body: CreateVenta,
   ): Promise<CobroQr> {
     return this.cobros.start(session, body);
+  }
+
+  @AnySession()
+  @Get('qr')
+  async inProgress(@CurrentSession() session: ActiveSession): Promise<CobroEnCurso> {
+    return { cobro: await this.cobros.findInProgress(session) };
   }
 
   @AnySession()

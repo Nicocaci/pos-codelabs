@@ -15,6 +15,11 @@ export const EnvSchema = z.object({
     ),
   /** Clave del webhook de Mercado Pago. Sin ella se rechazan los avisos y los pagos se consultan. */
   MP_WEBHOOK_SECRET: z.string().optional(),
+  /** Aplicación de Codelabs en Mercado Pago. Sin estos datos, el dueño no puede conectar su cuenta. */
+  MP_CLIENT_ID: z.string().optional(),
+  MP_CLIENT_SECRET: z.string().optional(),
+  /** Página del panel a la que vuelve Mercado Pago. Igual a la cargada en la aplicación. */
+  MP_REDIRECT_URI: z.union([z.url({ protocol: /^https$/ }), z.literal('')]).optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

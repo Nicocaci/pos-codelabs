@@ -9,7 +9,7 @@ export class MpError extends Error {
   constructor(
     readonly kind: 'UNAVAILABLE' | 'AUTH' | 'REJECTED',
     message: string,
-    readonly detail: { status?: number; code?: string; cause?: unknown } = {},
+    readonly detail: { status?: number; code?: string; reason?: string; cause?: unknown } = {},
   ) {
     super(message, { cause: detail.cause });
   }
@@ -17,11 +17,12 @@ export class MpError extends Error {
 
 /** Para el log: qué falló, sin el token ni datos de la venta. */
 export function describeMpError({ message, detail }: MpError): string {
-  const { status, code, cause } = detail;
+  const { status, code, reason, cause } = detail;
   return [
     message,
     status && `HTTP ${status}`,
     code && `código ${code}`,
+    reason,
     cause instanceof Error && `causa: ${cause.message}`,
   ]
     .filter(Boolean)

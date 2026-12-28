@@ -148,6 +148,21 @@ export class CobrosQrService {
     return this.toCobro(session, await this.find(session, id));
   }
 
+  /** El último sin terminar de esta caja: la ventana se pudo cerrar con el QR a la vista. */
+  async findInProgress(session: ActiveSession): Promise<CobroQr | null> {
+    const { caja } = await this.cajas.status(session);
+    if (!caja) return null;
+    const row = await this.tenant.db.cobroQr.findFirst({
+      where: {
+        status: 'PENDIENTE',
+        orderId: { not: null },
+        turno: { cajaId: caja.id, closedAt: null },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return row && this.toCobro(session, row);
+  }
+
   async cancel(session: ActiveSession, id: string): Promise<CobroQr> {
     const row = await this.find(session, id);
     if (row.status === 'PENDIENTE') {
@@ -311,7 +326,7 @@ export class CobrosQrService {
 }
 
 /** Lo que se pagó tiene que ser exactamente lo que se pidió. */
-function findMismatch(row: Row, order: MpOrder): string | null {
+export function findMismatch(row: Row, order: MpOrder): string | null {
   if (order.external_reference !== row.id) return 'El pago no corresponde a este cobro.';
   try {
     if (toCents(order.total_amount ?? '') === row.amountCents) return null;

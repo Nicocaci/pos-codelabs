@@ -8,6 +8,7 @@ import { hashSecret } from '../src/common/hash';
 import { createComercio } from '../src/comercios/create-comercio';
 import { loadEnv } from '../src/config/env';
 import { ARCA_ENDPOINTS, type ArcaEndpoints } from '../src/facturacion/arca/endpoints';
+import { ML_API_URL } from '../src/pagos/conexion.service';
 import { MP_API_URL } from '../src/pagos/mercado-pago/mp-api';
 import { PrismaService } from '../src/prisma/prisma.service';
 
@@ -28,6 +29,8 @@ export async function createTestApp(arca = NO_ARCA, mpUrl = NO_MP) {
     .overrideProvider(ARCA_ENDPOINTS)
     .useValue(arca)
     .overrideProvider(MP_API_URL)
+    .useValue(mpUrl)
+    .overrideProvider(ML_API_URL)
     .useValue(mpUrl)
     .compile();
   const app = moduleRef.createNestApplication();

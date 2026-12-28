@@ -136,6 +136,10 @@ export const ReasonSchema = z
   .min(1, 'Ingresá el motivo')
   .max(160, 'El motivo admite hasta 160 caracteres');
 /** Para anular una venta o un movimiento de caja. */
+/** Devolución de un pago con QR confirmado. */
+export const EstadoDevolucionSchema = z.enum(['PENDIENTE', 'HECHA', 'FALLIDA']);
+export type EstadoDevolucion = z.infer<typeof EstadoDevolucionSchema>;
+
 export const VoidSchema = z.object({ reason: ReasonSchema });
 export type Void = z.infer<typeof VoidSchema>;
 
@@ -154,6 +158,8 @@ export const VentaSummarySchema = z.object({
   payments: z.array(PaymentSchema),
   /** Cómo se registró el pago con QR: confirmado por Mercado Pago o a mano. null si no hubo. */
   qr: z.enum(['CONFIRMADO', 'MANUAL']).nullable(),
+  /** Devolución del QR al anular la venta. null si no corresponde. */
+  devolucion: z.object({ status: EstadoDevolucionSchema, error: z.string().nullable() }).nullable(),
   /** null si la venta está vigente. */
   voided: z.object({ at: z.iso.datetime(), userName: z.string(), reason: z.string() }).nullable(),
 });

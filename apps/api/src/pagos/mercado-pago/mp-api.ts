@@ -24,13 +24,16 @@ const OrderSchema = z.object({
 export type MpOrder = z.infer<typeof OrderSchema>;
 
 /** Los errores de orders vienen en `errors`; los de sucursales y cajas, sueltos. */
+const RefundSchema = OrderSchema.pick({ id: true, status: true });
+
 const ErrorSchema = z.object({
   errors: z.array(z.object({ code: z.string().optional() })).optional(),
   error: z.string().optional(),
   code: z.union([z.string(), z.number()]).optional(),
+  message: z.string().optional(),
 });
 
-export interface MpLocation {
+export interface MpStoreLocation {
   street_name: string;
   street_number: string;
   city_name: string;
@@ -39,12 +42,13 @@ export interface MpLocation {
   longitude: number;
 }
 
-interface MpRequest<T> {
+export interface MpRequest<T> {
   method: 'GET' | 'POST';
   path: string;
   schema: z.ZodType<T>;
   body?: object;
   idempotencyKey?: string;
+  accessToken?: string;
 }
 
 /** Pedidos a la API de Mercado Pago en nombre de un comercio. */
@@ -96,21 +100,49 @@ export class MpApi {
     });
   }
 
+  /** Devuelve todo lo que se pagó. */
+  async refundOrder(orderId: string): Promise<string> {
+    const { status } = await this.request({
+      method: 'POST',
+      path: `${orderPath(orderId)}/refund`,
+      schema: RefundSchema,
+      // Clave nueva: repetir la anterior devolvería la misma respuesta. Una order ya devuelta
+      // no se puede devolver de nuevo.
+      idempotencyKey: randomUUID(),
+    });
+    return status;
+  }
+
+  /** Si la sucursal ya estaba creada, devuelve la que hay. */
   async createStore(
     userId: string,
-    input: { externalId: string; name: string; location: MpLocation },
+    input: { externalId: string; name: string; location: MpStoreLocation },
   ): Promise<string> {
-    const { id } = await this.request({
-      method: 'POST',
-      path: `/users/${encodeURIComponent(userId)}/stores`,
-      schema: z.object({ id: NumericIdSchema }),
-      body: { name: input.name, external_id: input.externalId, location: input.location },
-    });
-    return id;
+    const path = `/users/${encodeURIComponent(userId)}/stores`;
+    try {
+      const { id } = await this.request({
+        method: 'POST',
+        path,
+        schema: z.object({ id: NumericIdSchema }),
+        body: { name: input.name, external_id: input.externalId, location: input.location },
+      });
+      return id;
+    } catch (error) {
+      if (!(error instanceof MpError) || error.kind === 'AUTH') throw error;
+      // Puede que un intento anterior la haya creado y se perdiera la respuesta.
+      const found = await this.request({
+        method: 'GET',
+        path: `${path}/search?external_id=${encodeURIComponent(input.externalId)}`,
+        schema: z.object({ results: z.array(z.object({ id: NumericIdSchema })) }),
+      }).catch(() => null);
+      const id = found?.results[0]?.id;
+      if (!id) throw error;
+      return id;
+    }
   }
 
   /** Si la caja ya estaba creada, no hace nada. */
-  async createPos(input: { externalId: string; storeId: string }): Promise<void> {
+  async createPos(input: { externalId: string; storeId: string; name: string }): Promise<void> {
     try {
       await this.request({
         method: 'POST',
@@ -118,6 +150,7 @@ export class MpApi {
         schema: z.object({ id: NumericIdSchema }),
         idempotencyKey: randomUUID(),
         body: {
+          name: toPosName(input.name),
           external_id: input.externalId,
           store_id: input.storeId,
           config: { qr: { operating_mode: 'pdv' } },
@@ -128,52 +161,69 @@ export class MpApi {
     }
   }
 
-  private async request<T>(input: MpRequest<T>): Promise<T> {
-    const { method, path, schema, body, idempotencyKey } = input;
-    let status: number;
-    let text: string;
-    try {
-      const response = await fetch(`${this.baseUrl}${path}`, {
-        method,
-        headers: {
-          Authorization: `Bearer ${this.accessToken}`,
-          ...(body ? { 'Content-Type': 'application/json' } : {}),
-          ...(idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : {}),
-        },
-        ...(body ? { body: JSON.stringify(body) } : {}),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      status = response.status;
-      text = await response.text();
-    } catch (cause) {
-      throw new MpError('UNAVAILABLE', 'Mercado Pago no responde.', { cause });
-    }
+  private request<T>(input: MpRequest<T>): Promise<T> {
+    return requestMp(this.baseUrl, { ...input, accessToken: this.accessToken });
+  }
+}
 
-    const data = parseJson(text);
-    if (status >= 200 && status < 300) {
-      const result = schema.safeParse(data);
-      if (result.success) return result.data;
-      throw new MpError('UNAVAILABLE', 'Mercado Pago respondió algo inesperado.', { status });
-    }
-    const code = readCode(data);
-    const detail = { status, ...(code ? { code } : {}) };
-    if (status === 401 || status === 403) {
-      throw new MpError(
-        'AUTH',
-        'Mercado Pago no acepta la cuenta conectada. Hay que volver a conectarla.',
-        detail,
-      );
-    }
-    if (status >= 500 || status === 408 || status === 429) {
-      throw new MpError('UNAVAILABLE', 'Mercado Pago no responde.', detail);
-    }
+export async function requestMp<T>(baseUrl: string, input: MpRequest<T>): Promise<T> {
+  const { method, path, schema, body, idempotencyKey, accessToken } = input;
+  let status: number;
+  let text: string;
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    status = response.status;
+    text = await response.text();
+  } catch (cause) {
+    throw new MpError('UNAVAILABLE', 'Mercado Pago no responde.', { cause });
+  }
+
+  const data = parseJson(text);
+  if (status >= 200 && status < 300) {
+    const result = schema.safeParse(data);
+    if (result.success) return result.data;
+    throw new MpError('UNAVAILABLE', 'Mercado Pago respondió algo inesperado.', { status });
+  }
+  const code = readCode(data);
+  const reason = readReason(data);
+  const detail = { status, ...(code ? { code } : {}), ...(reason ? { reason } : {}) };
+  if (status === 401 || status === 403) {
     throw new MpError(
-      'REJECTED',
-      `Mercado Pago rechazó el pedido${code ? ` (${code})` : ''}.`,
+      'AUTH',
+      'Mercado Pago no acepta la cuenta conectada. Hay que volver a conectarla.',
       detail,
     );
   }
+  if (status >= 500 || status === 408 || status === 429) {
+    throw new MpError('UNAVAILABLE', 'Mercado Pago no responde.', detail);
+  }
+  throw new MpError(
+    'REJECTED',
+    `Mercado Pago rechazó el pedido${code ? ` (${code})` : ''}.`,
+    detail,
+  );
 }
+
+/** Los identificadores que elegimos nosotros solo admiten letras y números. */
+export const toExternalId = (id: string) => id.replaceAll('-', '');
+
+/** El nombre de la caja, con los caracteres que admite Mercado Pago. */
+const toPosName = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/[^\w\s-]/g, '')
+    .replace(/\s+/g, ' ')
+    .slice(0, 45)
+    .trim() || 'Caja';
 
 const orderPath = (orderId: string) => `/v1/orders/${encodeURIComponent(orderId)}`;
 
@@ -183,6 +233,11 @@ function parseJson(text: string): unknown {
   } catch {
     return null;
   }
+}
+
+/** Explicación para el log, recortada: a veces trae listas enormes. */
+function readReason(data: unknown): string | undefined {
+  return ErrorSchema.safeParse(data).data?.message?.slice(0, 200);
 }
 
 function readCode(data: unknown): string | undefined {

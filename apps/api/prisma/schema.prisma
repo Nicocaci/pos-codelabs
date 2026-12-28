@@ -55,6 +55,7 @@ model Comercio {
   credencialesArca  CredencialArca[]
   comprobantes      Comprobante[]
   cuentaMercadoPago CuentaMercadoPago?
+  pedidoConexionMp  PedidoConexionMp?
   cobrosQr          CobroQr[]
 
   @@map("comercios")
@@ -76,6 +77,9 @@ model Sucursal {
 
   // Id de la sucursal en Mercado Pago. Vacío: todavía no se creó allá.
   mpStoreId String? @map("mp_store_id")
+
+  // Dirección con el formato que exige Mercado Pago para crear la sucursal.
+  mpLocation Json? @map("mp_location")
 
   // Último número de venta usado: se incrementa dentro de la transacción de la venta.
   lastSaleNumber Int @default(0) @map("last_sale_number")
@@ -119,19 +123,20 @@ model Usuario {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  comercio         Comercio          @relation(fields: [comercioId], references: [id], onDelete: Restrict)
-  sucursal         Sucursal?         @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
-  sesionesAbiertas Sesion[]          @relation("openedBy")
-  sesionesActuales Sesion[]          @relation("currentUser")
-  cambiosPrecio    CambioPrecio[]
-  movimientosStock MovimientoStock[]
-  turnosAbiertos   TurnoCaja[]       @relation("turnoOpenedBy")
-  turnosCerrados   TurnoCaja[]       @relation("turnoClosedBy")
-  ventas           Venta[]           @relation("ventaUsuario")
-  ventasAnuladas   Venta[]           @relation("ventaVoidedBy")
-  movimientosCaja  MovimientoCaja[]
-  arqueos          Arqueo[]
-  cobrosQr         CobroQr[]
+  comercio          Comercio          @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  sucursal          Sucursal?         @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
+  sesionesAbiertas  Sesion[]          @relation("openedBy")
+  sesionesActuales  Sesion[]          @relation("currentUser")
+  cambiosPrecio     CambioPrecio[]
+  movimientosStock  MovimientoStock[]
+  turnosAbiertos    TurnoCaja[]       @relation("turnoOpenedBy")
+  turnosCerrados    TurnoCaja[]       @relation("turnoClosedBy")
+  ventas            Venta[]           @relation("ventaUsuario")
+  ventasAnuladas    Venta[]           @relation("ventaVoidedBy")
+  movimientosCaja   MovimientoCaja[]
+  arqueos           Arqueo[]
+  cobrosQr          CobroQr[]         @relation("CobraConQr")
+  cobrosQrResueltos CobroQr[]         @relation("ResuelveCobroQr")
 
   @@unique([comercioId, id])
   @@map("usuarios")
@@ -678,19 +683,41 @@ model Comprobante {
 
 // Cuenta de Mercado Pago del comercio. El token va cifrado.
 model CuentaMercadoPago {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  comercioId  String   @unique @map("comercio_id") @db.Uuid
-  mpUserId    String   @map("mp_user_id")
-  accessToken String   @map("access_token")
+  id           String    @id @default(uuid(7)) @db.Uuid
+  comercioId   String    @unique @map("comercio_id") @db.Uuid
+  mpUserId     String    @map("mp_user_id")
+  // Vacío: cuenta desconectada. Se conserva a quién pertenecen las sucursales ya creadas.
+  accessToken  String?   @map("access_token")
   // Cobra con dinero de prueba.
-  isTest      Boolean  @map("is_test")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  isTest       Boolean   @map("is_test")
+  // Solo con OAuth. Se renueva antes de vencer, y cada renovación cambia los dos.
+  refreshToken String?   @map("refresh_token")
+  expiresAt    DateTime? @map("expires_at") @db.Timestamptz(3)
+  // Próximo intento de renovación.
+  renewAt      DateTime? @map("renew_at") @db.Timestamptz(3)
+  // Lo que el dueño tiene que resolver para seguir cobrando.
+  problem      String?
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   comercio Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
 
   @@unique([comercioId, id])
   @@map("cuentas_mercado_pago")
+}
+
+/// Autorización en curso: el dueño fue a Mercado Pago y todavía no volvió.
+model PedidoConexionMp {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  comercioId   String   @unique @map("comercio_id") @db.Uuid
+  state        String
+  codeVerifier String   @map("code_verifier")
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(3)
+
+  comercio Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+
+  @@unique([comercioId, id])
+  @@map("pedidos_conexion_mp")
 }
 
 enum EstadoCobroQr {
@@ -728,16 +755,38 @@ model CobroQr {
   error       String?
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  comercio Comercio  @relation(fields: [comercioId], references: [id], onDelete: Restrict)
-  sucursal Sucursal  @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
-  turno    TurnoCaja @relation(fields: [comercioId, turnoId], references: [comercioId, id], onDelete: Restrict)
-  usuario  Usuario   @relation(fields: [comercioId, usuarioId], references: [comercioId, id], onDelete: Restrict)
-  venta    Venta?    @relation(fields: [comercioId, ventaId], references: [comercioId, id], onDelete: Restrict)
+  // Devolución del dinero. Vacío: no se pidió.
+  refundStatus  EstadoDevolucion? @map("refund_status")
+  refundError   String?           @map("refund_error")
+  refundTriedAt DateTime?         @map("refund_tried_at") @db.Timestamptz(3)
+  // Quién se ocupó de un pago sin venta o de una devolución, y cuándo quedó cerrado.
+  resolvedById  String?           @map("resolved_by_id") @db.Uuid
+  resolvedAt    DateTime?         @map("resolved_at") @db.Timestamptz(3)
+  // Qué se hizo, si se resolvió a mano.
+  resolution    String?
+
+  comercio   Comercio  @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  sucursal   Sucursal  @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
+  turno      TurnoCaja @relation(fields: [comercioId, turnoId], references: [comercioId, id], onDelete: Restrict)
+  usuario    Usuario   @relation("CobraConQr", fields: [comercioId, usuarioId], references: [comercioId, id], onDelete: Restrict)
+  resolvedBy Usuario?  @relation("ResuelveCobroQr", fields: [comercioId, resolvedById], references: [comercioId, id], onDelete: Restrict)
+  venta      Venta?    @relation(fields: [comercioId, ventaId], references: [comercioId, id], onDelete: Restrict)
 
   @@unique([comercioId, id])
   @@unique([comercioId, requestId])
   @@unique([comercioId, ventaId])
   @@index([comercioId, status, checkedAt])
   @@index([comercioId, turnoId, status])
+  @@index([comercioId, refundStatus])
   @@map("cobros_qr")
+}
+
+enum EstadoDevolucion {
+  /// Pedida: se reintenta sola hasta tener una respuesta definitiva.
+  PENDIENTE
+  HECHA
+  /// Mercado Pago la rechazó: hay que resolverla a mano.
+  FALLIDA
+
+  @@map("estado_devolucion")
 }

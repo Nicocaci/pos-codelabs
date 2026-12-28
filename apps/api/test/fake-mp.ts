@@ -1,8 +1,9 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-type Action = 'create' | 'get' | 'cancel' | 'store' | 'pos';
+type Action =
+  'create' | 'get' | 'cancel' | 'refund' | 'store' | 'findStore' | 'pos' | 'token' | 'cities';
 type Fault =
   /** No llega a procesar el pedido. */
   | 'NO_ANSWER'
@@ -30,12 +31,22 @@ const error = (status: number, code: string): Answer => ({
   body: { errors: [{ code, message: code }] },
 });
 
-/** Mercado Pago simulado: orders con QR, sucursales y cajas, según la referencia oficial. */
+const CITIES = ['La Plata', 'Berisso'];
+
+/** Mercado Pago simulado: orders con QR, sucursales, cajas y OAuth, según la referencia oficial. */
 export class FakeMp {
   static readonly TOKEN = 'APP_USR-1-010203-abc-777';
   orders: FakeOrder[] = [];
   stores: { externalId: string; userId: string }[] = [];
   pos: string[] = [];
+  /** Tokens aceptados. */
+  tokens = new Set([FakeMp.TOKEN]);
+  /** Cuenta que autoriza al volver de Mercado Pago. */
+  sellerId = 777;
+  tokenRequests: Record<string, unknown>[] = [];
+  /** `code_challenge` de la última autorización. */
+  challenge = '';
+  private refreshToken = '';
   calls: Action[] = [];
   private idempotent = new Map<string, FakeOrder>();
   private faults: { action: Action; fault: Fault }[] = [];
@@ -76,6 +87,10 @@ export class FakeMp {
     this.calls = [];
     this.idempotent.clear();
     this.faults = [];
+    this.tokens = new Set([FakeMp.TOKEN]);
+    this.sellerId = 777;
+    this.tokenRequests = [];
+    this.challenge = '';
   }
 
   fail(action: Action, fault: Fault, times = 1): void {
@@ -98,35 +113,80 @@ export class FakeMp {
     headers: Record<string, string | undefined>,
     body: Record<string, unknown>,
   ): Answer | null {
-    const [, orderId, cancel] = /\/v1\/orders\/([^/]+)(\/cancel)?$/.exec(route) ?? [];
+    if (route.includes('/classified_locations/states/')) {
+      this.calls.push('cities');
+      return { status: 200, body: { cities: CITIES.map((name) => ({ name })) } };
+    }
+    const [, orderId, , verb] = /\/v1\/orders\/([^/]+)(\/(cancel|refund))?$/.exec(route) ?? [];
+    const [, owner, found] = /\/users\/(\d+)\/stores\/search\?external_id=(\w+)$/.exec(route) ?? [];
     const [, userId] = /\/users\/(\d+)\/stores$/.exec(route) ?? [];
     const action: Action = orderId
-      ? cancel
-        ? 'cancel'
-        : 'get'
-      : userId
-        ? 'store'
-        : route === 'POST /v2/pos'
-          ? 'pos'
-          : 'create';
+      ? ((verb as 'cancel' | 'refund' | undefined) ?? 'get')
+      : found
+        ? 'findStore'
+        : userId
+          ? 'store'
+          : route === 'POST /v2/pos'
+            ? 'pos'
+            : route === 'POST /oauth/token'
+              ? 'token'
+              : 'create';
     this.calls.push(action);
     const index = this.faults.findIndex((item) => item.action === action);
     const fault = index < 0 ? undefined : this.faults.splice(index, 1)[0]?.fault;
     if (fault === 'NO_ANSWER') return null;
     if (typeof fault === 'object') return error(fault.status, fault.code);
-    const answer =
-      headers['authorization'] === `Bearer ${FakeMp.TOKEN}`
-        ? this.answer(action, { orderId, userId, key: headers['x-idempotency-key'], body })
-        : error(401, 'unauthorized');
+    const isAuthorized =
+      action === 'token' ||
+      this.tokens.has((headers['authorization'] ?? '').replace('Bearer ', ''));
+    const answer = isAuthorized
+      ? this.answer(action, {
+          orderId,
+          userId: userId ?? owner,
+          found,
+          key: headers['x-idempotency-key'],
+          body,
+        })
+      : error(401, 'unauthorized');
     return fault === 'LOST_ANSWER' ? null : answer;
   }
 
   private answer(
     action: Action,
-    input: { orderId?: string; userId?: string; key?: string; body: Record<string, unknown> },
+    input: {
+      orderId?: string;
+      userId?: string;
+      found?: string;
+      key?: string;
+      body: Record<string, unknown>;
+    },
   ): Answer {
-    const { orderId, userId, key, body } = input;
+    const { orderId, userId, found, key, body } = input;
+    if (action === 'token') return this.giveToken(body);
+    if (action === 'findStore') {
+      const index = this.stores.findIndex(
+        (store) => store.externalId === found && store.userId === userId,
+      );
+      return index < 0
+        ? { status: 404, body: { error: 'store_not_found' } }
+        : { status: 200, body: { results: [{ id: String(1001 + index) }] } };
+    }
     if (action === 'store') {
+      const { city_name, latitude, longitude } = body['location'] as Record<string, unknown>;
+      if (typeof latitude !== 'number' || typeof longitude !== 'number') {
+        return error(400, 'validation_error');
+      }
+      if (!CITIES.includes(String(city_name)) && city_name !== 'San Nicolás') {
+        const text = 'location.city_name was invalid.';
+        return { status: 400, body: { error: 'validation_error', message: text } };
+      }
+      if (
+        this.stores.some(
+          (store) => store.externalId === body['external_id'] && store.userId === userId,
+        )
+      ) {
+        return { status: 423, body: { error: 'locked' } };
+      }
       this.stores.push({ externalId: String(body['external_id']), userId: userId ?? '' });
       return { status: 201, body: { id: 1000 + this.stores.length } };
     }
@@ -146,7 +206,41 @@ export class FakeMp {
       if (order.status !== 'created') return error(409, 'order_already_canceled');
       order.status = 'canceled';
     }
+    if (action === 'refund') {
+      if (order.status === 'refunded') return error(409, 'order_already_refunded');
+      if (order.status !== 'processed') return error(409, 'cannot_refund_order');
+      order.status = 'refunded';
+      return { status: 201, body: { id: order.id, status: 'refunded' } };
+    }
     return { status: 200, body: toBody(order) };
+  }
+
+  private giveToken(body: Record<string, unknown>): Answer {
+    this.tokenRequests.push(body);
+    if (body['client_id'] !== '1234' || body['client_secret'] !== 'secreto-de-la-app') {
+      return { status: 400, body: { error: 'invalid_client' } };
+    }
+    const verifier = String(body['code_verifier']);
+    const isValid =
+      body['grant_type'] === 'refresh_token'
+        ? body['refresh_token'] === this.refreshToken
+        : body['code'] === 'TG-codigo' &&
+          body['redirect_uri'] === 'https://pos.test/admin/mercado-pago/autorizar' &&
+          createHash('sha256').update(verifier).digest('base64url') === this.challenge;
+    if (!isValid) return { status: 400, body: { error: 'invalid_grant' } };
+    const access_token = `APP_USR-${randomUUID()}`;
+    this.tokens.add(access_token);
+    this.refreshToken = `TG-${randomUUID()}`;
+    return {
+      status: 200,
+      body: {
+        access_token,
+        refresh_token: this.refreshToken,
+        user_id: this.sellerId,
+        expires_in: 15_552_000,
+        live_mode: false,
+      },
+    };
   }
 
   private create(key: string, body: Record<string, unknown>): Answer {
