@@ -84,12 +84,13 @@ export class CajasService {
   }
 
   async status(session: ActiveSession): Promise<PosStatus> {
-    const cajas = await this.tenant.db.caja.findMany({
+    const rows = await this.tenant.db.caja.findMany({
       where: { sucursalId: session.sucursalId, isActive: true },
-      select: { id: true, name: true },
       orderBy: { name: 'asc' },
     });
+    const cajas = rows.map(({ id, name }) => ({ id, name }));
     const caja = this.pick(session, cajas);
+    const mpPosId = rows.find(({ id }) => id === caja?.id)?.mpPosId;
     const turno =
       caja &&
       (await this.tenant.db.turnoCaja.findFirst({
@@ -107,6 +108,7 @@ export class CajasService {
       ticketWidthMm: session.comercio.ticketWidthMm,
       maxDiscountPercent: maxDiscountPercent(session),
       isInvoicing: await this.comprobantes.isInvoicing(session),
+      isQrAutomatic: Boolean(mpPosId) && (await this.tenant.db.cuentaMercadoPago.count()) > 0,
     };
   }
 

@@ -14,5 +14,6 @@ import { VentasService } from './ventas.service';
   imports: [AuthModule, CatalogoModule, FacturacionModule],
   controllers: [TurnosController, VentasController],
   providers: [CajasService, CierresService, MovimientosService, TurnosService, VentasService],
+  exports: [CajasService, TurnosService, VentasService],
 })
 export class VentasModule {}

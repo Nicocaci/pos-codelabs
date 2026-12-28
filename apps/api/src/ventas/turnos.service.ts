@@ -84,6 +84,7 @@ export class TurnosService {
     await this.checkCurrent(session, turnoId);
     return this.tenant.db.$transaction(async (tx) => {
       await this.lock(tx, turnoId);
+      await this.checkCobrosQr(tx, session, turnoId);
       const expectedCashCents = await this.expectedCash(tx, turnoId);
       await this.saveArqueo(tx, session, 'CIERRE', input, expectedCashCents);
       await tx.turnoCaja.update({
@@ -98,6 +99,29 @@ export class TurnosService {
       });
       return this.summarize(tx, session, turnoId);
     });
+  }
+
+  /**
+   * Un QR sin terminar se puede pagar en cualquier momento, y su venta va en este turno. Si
+   * ya venció y Mercado Pago no contesta, un encargado puede cerrar igual.
+   */
+  private async checkCobrosQr(
+    tx: TenantTx,
+    session: ActiveSession,
+    turnoId: string,
+  ): Promise<void> {
+    const pending = await tx.cobroQr.findMany({ where: { turnoId, status: 'PENDIENTE' } });
+    if (pending.length === 0) return;
+    if (pending.some(({ expiresAt }) => expiresAt > new Date())) {
+      throw new ConflictException(
+        'Hay un cobro con QR sin terminar. Cancelalo o esperá unos minutos a que venza.',
+      );
+    }
+    if (session.currentUser.role === 'CAJERO') {
+      throw new ConflictException(
+        'Falta confirmar un cobro con QR. Esperá un momento o pedile a un encargado que cierre.',
+      );
+    }
   }
 
   /** La pantalla puede haber quedado con un turno que otra terminal ya cerró. */
@@ -141,6 +165,11 @@ export class TurnosService {
    * no se puede cerrar, y al revés. Falla si ya está cerrado.
    */
   async lock(tx: TenantTx, turnoId: string): Promise<void> {
+    if (!(await this.tryLock(tx, turnoId))) throw new ConflictException(NO_TURNO);
+  }
+
+  /** Como `lock`, pero devuelve false si el turno ya está cerrado. */
+  async tryLock(tx: TenantTx, turnoId: string): Promise<boolean> {
     const rows = await this.tenant.rawSql<{ id: string }>(
       tx,
       (comercioId) => Prisma.sql`
@@ -148,7 +177,7 @@ export class TurnosService {
         WHERE comercio_id = ${comercioId}::uuid AND id = ${turnoId}::uuid AND closed_at IS NULL
         FOR UPDATE`,
     );
-    if (rows.length === 0) throw new ConflictException(NO_TURNO);
+    return rows.length > 0;
   }
 
   /** Efectivo que debería haber en el cajón: el inicial más todos los movimientos. */

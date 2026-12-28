@@ -58,6 +58,11 @@ function toAuthorization(row: Row): Comprobante['authorization'] {
   };
 }
 
+/** Dónde se hizo la venta. Una sesión también sirve. */
+type SaleOrigin = Pick<ActiveSession, 'comercioId' | 'sucursalId'> & {
+  sucursal: { salesPoint: number | null };
+};
+
 /** Un encargado con sucursal asignada solo ve los comprobantes de la suya. */
 const ownSucursal = ({ currentUser }: ActiveSession) =>
   currentUser.sucursalId ? { sucursalId: currentUser.sucursalId } : {};
@@ -67,7 +72,10 @@ export class ComprobantesService {
   constructor(private readonly tenant: TenantPrismaService) {}
 
   /** Ambiente en el que se facturan las ventas de la sucursal, o null si no se facturan. */
-  private async findEnvironment(db: Pick<TenantTx, 'datosFiscales'>, { sucursal }: ActiveSession) {
+  private async findEnvironment(
+    db: Pick<TenantTx, 'datosFiscales'>,
+    { sucursal }: Pick<SaleOrigin, 'sucursal'>,
+  ) {
     if (sucursal.salesPoint === null) return null;
     const datos = await db.datosFiscales.findFirst({ where: { isEnabled: true } });
     return datos?.environment ?? null;
@@ -77,21 +85,31 @@ export class ComprobantesService {
     return (await this.findEnvironment(this.tenant.db, session)) !== null;
   }
 
-  /** Deja la factura pendiente en la misma transacción que la venta: nunca falta una. */
-  async createForVenta(
-    tx: TenantTx,
-    session: ActiveSession,
-    { ventaId, totalCents }: { ventaId: string; totalCents: number },
+  /** Antes de cobrar: si la venta se factura y es de importe alto, exige el documento. */
+  async checkCustomer(
+    db: Pick<TenantTx, 'datosFiscales'>,
+    origin: SaleOrigin,
+    totalCents: number,
     customer: Customer | null,
   ): Promise<void> {
-    const environment = await this.findEnvironment(tx, session);
-    if (!environment) return;
-    if (totalCents >= CUSTOMER_ID_LIMIT_CENTS && !customer) {
+    if (totalCents < CUSTOMER_ID_LIMIT_CENTS || customer) return;
+    if (await this.findEnvironment(db, origin)) {
       throw new ConflictException(
         'Por el importe de esta venta hay que cargar el documento del cliente.',
       );
     }
-    const { comercioId, sucursalId } = session;
+  }
+
+  /** Deja la factura pendiente en la misma transacción que la venta: nunca falta una. */
+  async createForVenta(
+    tx: TenantTx,
+    origin: SaleOrigin,
+    { ventaId, totalCents }: { ventaId: string; totalCents: number },
+    customer: Customer | null,
+  ): Promise<void> {
+    const environment = await this.findEnvironment(tx, origin);
+    if (!environment) return;
+    const { comercioId, sucursalId } = origin;
     await tx.comprobante.create({
       data: {
         comercioId,

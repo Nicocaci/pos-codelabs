@@ -9,5 +9,6 @@ export * from './schemas/comercio.js';
 export * from './schemas/common.js';
 export * from './schemas/facturacion.js';
 export * from './schemas/health.js';
+export * from './schemas/pagos.js';
 export * from './text.js';
 export * from './venta.js';

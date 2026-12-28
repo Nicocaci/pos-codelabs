@@ -149,6 +149,13 @@ export function formatARS(cents: Cents): string {
   return `${negative ? '-' : ''}$ ${pesosText},${centPart.toString().padStart(2, '0')}`;
 }
 
+/** Importe con punto decimal y dos decimales, como lo piden otros sistemas: 123450 → "1234.50". */
+export function centsToDecimal(cents: Cents): string {
+  assertCents(cents);
+  const abs = Math.abs(cents).toString().padStart(3, '0');
+  return `${cents < 0 ? '-' : ''}${abs.slice(0, -2)}.${abs.slice(-2)}`;
+}
+
 export function addCents(...values: Cents[]): Cents {
   return sumCents(values);
 }

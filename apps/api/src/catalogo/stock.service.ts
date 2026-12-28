@@ -5,6 +5,9 @@ import { Prisma } from '../generated/prisma/client';
 import type { TipoMovimientoStock } from '../generated/prisma/enums';
 import { TenantPrismaService, type TenantTx } from '../tenant/tenant-prisma.service';
 
+/** Quién hace el cambio. Una sesión también sirve. */
+type Author = Pick<ActiveSession, 'comercioId' | 'currentUserId'>;
+
 export interface StockChange {
   sucursalId: string;
   /** SUMAR agrega la cantidad (puede ser negativa); CONTAR la reemplaza. */
@@ -20,8 +23,8 @@ export class StockService {
   constructor(private readonly tenant: TenantPrismaService) {}
 
   /** Cambia el stock de varios productos y deja un movimiento por cada diferencia. */
-  async change(tx: TenantTx, session: ActiveSession, change: StockChange): Promise<void> {
-    const { comercioId, currentUserId: usuarioId } = session;
+  async change(tx: TenantTx, author: Author, change: StockChange): Promise<void> {
+    const { comercioId, currentUserId: usuarioId } = author;
     const { sucursalId, mode, type, reason } = change;
     if (change.items.length === 0) return;
     // Siempre en el mismo orden: así dos operaciones no se esperan una a la otra.

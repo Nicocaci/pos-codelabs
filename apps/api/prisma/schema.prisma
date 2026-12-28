@@ -34,26 +34,28 @@ model Comercio {
   // Tope de descuento del cajero, en centésimos de punto: 1000 = 10 %.
   cashierDiscountRate Int @default(1000) @map("cashier_discount_rate")
 
-  sucursales       Sucursal[]
-  cajas            Caja[]
-  turnosCaja       TurnoCaja[]
-  ventas           Venta[]
-  ventaItems       VentaItem[]
-  ventaPagos       VentaPago[]
-  movimientosCaja  MovimientoCaja[]
-  arqueos          Arqueo[]
-  usuarios         Usuario[]
-  sesiones         Sesion[]
-  rubros           Rubro[]
-  proveedores      Proveedor[]
-  productos        Producto[]
-  codigosBarra     CodigoBarra[]
-  cambiosPrecio    CambioPrecio[]
-  stocks           Stock[]
-  movimientosStock MovimientoStock[]
-  datosFiscales    DatosFiscales?
-  credencialesArca CredencialArca[]
-  comprobantes     Comprobante[]
+  sucursales        Sucursal[]
+  cajas             Caja[]
+  turnosCaja        TurnoCaja[]
+  ventas            Venta[]
+  ventaItems        VentaItem[]
+  ventaPagos        VentaPago[]
+  movimientosCaja   MovimientoCaja[]
+  arqueos           Arqueo[]
+  usuarios          Usuario[]
+  sesiones          Sesion[]
+  rubros            Rubro[]
+  proveedores       Proveedor[]
+  productos         Producto[]
+  codigosBarra      CodigoBarra[]
+  cambiosPrecio     CambioPrecio[]
+  stocks            Stock[]
+  movimientosStock  MovimientoStock[]
+  datosFiscales     DatosFiscales?
+  credencialesArca  CredencialArca[]
+  comprobantes      Comprobante[]
+  cuentaMercadoPago CuentaMercadoPago?
+  cobrosQr          CobroQr[]
 
   @@map("comercios")
 }
@@ -72,6 +74,9 @@ model Sucursal {
   // Punto de venta de ARCA. Vacío: las ventas de esta sucursal no se facturan.
   salesPoint Int? @map("sales_point")
 
+  // Id de la sucursal en Mercado Pago. Vacío: todavía no se creó allá.
+  mpStoreId String? @map("mp_store_id")
+
   // Último número de venta usado: se incrementa dentro de la transacción de la venta.
   lastSaleNumber Int @default(0) @map("last_sale_number")
 
@@ -84,6 +89,7 @@ model Sucursal {
   turnosCaja       TurnoCaja[]
   ventas           Venta[]
   comprobantes     Comprobante[]
+  cobrosQr         CobroQr[]
 
   @@unique([comercioId, id])
   @@unique([comercioId, name])
@@ -125,6 +131,7 @@ model Usuario {
   ventasAnuladas   Venta[]           @relation("ventaVoidedBy")
   movimientosCaja  MovimientoCaja[]
   arqueos          Arqueo[]
+  cobrosQr         CobroQr[]
 
   @@unique([comercioId, id])
   @@map("usuarios")
@@ -318,6 +325,8 @@ model Caja {
   sucursalId String  @map("sucursal_id") @db.Uuid
   name       String
   isActive   Boolean @default(true) @map("is_active")
+  // Identificador de la caja en Mercado Pago. Vacío: el QR de esta caja se registra a mano.
+  mpPosId    String? @map("mp_pos_id")
 
   comercio Comercio    @relation(fields: [comercioId], references: [id], onDelete: Restrict)
   sucursal Sucursal    @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
@@ -353,6 +362,7 @@ model TurnoCaja {
   ventas      Venta[]
   movimientos MovimientoCaja[]
   arqueos     Arqueo[]
+  cobrosQr    CobroQr[]
 
   @@unique([comercioId, id])
   @@index([comercioId, cajaId, openedAt])
@@ -406,6 +416,7 @@ model Venta {
   pagos        VentaPago[]
   movimientos  MovimientoCaja[]
   comprobantes Comprobante[]
+  cobroQr      CobroQr?
 
   @@unique([comercioId, id])
   @@unique([comercioId, requestId])
@@ -663,4 +674,70 @@ model Comprobante {
   @@unique([comercioId, environment, cuit, salesPoint, kind, letter, number])
   @@index([comercioId, status, createdAt])
   @@map("comprobantes")
+}
+
+// Cuenta de Mercado Pago del comercio. El token va cifrado.
+model CuentaMercadoPago {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  comercioId  String   @unique @map("comercio_id") @db.Uuid
+  mpUserId    String   @map("mp_user_id")
+  accessToken String   @map("access_token")
+  // Cobra con dinero de prueba.
+  isTest      Boolean  @map("is_test")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  comercio Comercio @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+
+  @@unique([comercioId, id])
+  @@map("cuentas_mercado_pago")
+}
+
+enum EstadoCobroQr {
+  PENDIENTE
+  PAGADO
+  CANCELADO
+  VENCIDO
+  // El cliente pagó, pero la venta no se pudo guardar.
+  PARA_RESOLVER
+
+  @@map("estado_cobro_qr")
+}
+
+// Cobro con QR dinámico. La venta se crea recién cuando Mercado Pago confirma el pago.
+model CobroQr {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  comercioId  String        @map("comercio_id") @db.Uuid
+  sucursalId  String        @map("sucursal_id") @db.Uuid
+  turnoId     String        @map("turno_id") @db.Uuid
+  usuarioId   String        @map("usuario_id") @db.Uuid
+  // Pasa a ser el requestId de la venta: así un cobro nunca crea dos.
+  requestId   String        @map("request_id") @db.Uuid
+  status      EstadoCobroQr @default(PENDIENTE)
+  // Parte de la venta que se paga con el QR.
+  amountCents Int           @map("amount_cents")
+  // Venta ya calculada, con los precios de cuando se mostró el QR.
+  sale        Json
+  // Order de Mercado Pago. Vacío: todavía no se creó, y nadie pudo ver el QR.
+  orderId     String?       @unique @map("order_id")
+  qrData      String?       @map("qr_data")
+  expiresAt   DateTime      @map("expires_at") @db.Timestamptz(3)
+  // Última consulta a Mercado Pago.
+  checkedAt   DateTime      @default(now()) @map("checked_at") @db.Timestamptz(3)
+  ventaId     String?       @map("venta_id") @db.Uuid
+  error       String?
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  comercio Comercio  @relation(fields: [comercioId], references: [id], onDelete: Restrict)
+  sucursal Sucursal  @relation(fields: [comercioId, sucursalId], references: [comercioId, id], onDelete: Restrict)
+  turno    TurnoCaja @relation(fields: [comercioId, turnoId], references: [comercioId, id], onDelete: Restrict)
+  usuario  Usuario   @relation(fields: [comercioId, usuarioId], references: [comercioId, id], onDelete: Restrict)
+  venta    Venta?    @relation(fields: [comercioId, ventaId], references: [comercioId, id], onDelete: Restrict)
+
+  @@unique([comercioId, id])
+  @@unique([comercioId, requestId])
+  @@unique([comercioId, ventaId])
+  @@index([comercioId, status, checkedAt])
+  @@index([comercioId, turnoId, status])
+  @@map("cobros_qr")
 }

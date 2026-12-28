@@ -57,6 +57,8 @@ export const PosStatusSchema = z.object({
   maxDiscountPercent: z.number().nullable(),
   /** Las ventas de esta sucursal se facturan. */
   isInvoicing: z.boolean(),
+  /** El QR muestra un código de Mercado Pago y se confirma solo. Si no, se registra a mano. */
+  isQrAutomatic: z.boolean(),
 });
 export type PosStatus = z.infer<typeof PosStatusSchema>;
 
@@ -150,6 +152,8 @@ export const VentaSummarySchema = z.object({
   userName: z.string(),
   totalCents: z.int(),
   payments: z.array(PaymentSchema),
+  /** Cómo se registró el pago con QR: confirmado por Mercado Pago o a mano. null si no hubo. */
+  qr: z.enum(['CONFIRMADO', 'MANUAL']).nullable(),
   /** null si la venta está vigente. */
   voided: z.object({ at: z.iso.datetime(), userName: z.string(), reason: z.string() }).nullable(),
 });

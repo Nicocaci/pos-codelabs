@@ -21,24 +21,33 @@ import { StockService } from '../catalogo/stock.service';
 import { ComprobantesService } from '../facturacion/comprobantes.service';
 import { EmisionService } from '../facturacion/emision.service';
 import { Prisma } from '../generated/prisma/client';
-import { TenantPrismaService } from '../tenant/tenant-prisma.service';
+import { TenantPrismaService, type TenantTx } from '../tenant/tenant-prisma.service';
 import { maxDiscountPercent } from './cajas.service';
+import type { PreparedSale } from './prepared-sale';
 import { TurnosService } from './turnos.service';
 
 const PAGE_SIZE = 50;
 /** Las ventas de una misma sucursal se guardan de a una: con varias cajas hay que esperar. */
-const TRANSACTION = { maxWait: 10_000, timeout: 20_000 };
+export const SALE_TRANSACTION = { maxWait: 10_000, timeout: 20_000 };
 
 export const summaryInclude = {
   usuario: true,
   voidedBy: true,
   pagos: { orderBy: { method: 'asc' } },
+  cobroQr: { select: { id: true } },
 } satisfies Prisma.VentaInclude;
 const detailInclude = {
   ...summaryInclude,
   sucursal: true,
   items: { orderBy: { position: 'asc' } },
 } satisfies Prisma.VentaInclude;
+
+/** De dónde sale la venta: turno, usuario y cobro. */
+export type SaleOrigin = Pick<ActiveSession, 'comercioId' | 'sucursalId' | 'currentUserId'> & {
+  sucursal: { salesPoint: number | null };
+  turnoId: string;
+  requestId: string;
+};
 
 type SummaryRow = Prisma.VentaGetPayload<{ include: typeof summaryInclude }>;
 
@@ -54,6 +63,11 @@ export function toSummary(row: SummaryRow): VentaSummary {
       amountCents,
       receivedCents,
     })),
+    qr: row.cobroQr
+      ? 'CONFIRMADO'
+      : row.pagos.some(({ method }) => method === 'QR')
+        ? 'MANUAL'
+        : null,
     voided: row.voidedAt && {
       at: row.voidedAt.toISOString(),
       userName: row.voidedBy?.name ?? '',
@@ -99,109 +113,127 @@ export class VentasService {
   }
 
   private save(session: ActiveSession, turnoId: string, input: CreateVenta): Promise<string> {
-    const { comercioId, sucursalId, currentUserId: usuarioId } = session;
     return this.tenant.db.$transaction(async (tx) => {
       await this.turnos.lock(tx, turnoId);
-      const productos = new Map(
-        (
-          await tx.producto.findMany({
-            where: { id: { in: input.items.map((item) => item.productoId) } },
-          })
-        ).map((producto) => [producto.id, producto]),
-      );
-      const items = input.items.map((item) => {
-        const producto = productos.get(item.productoId);
-        if (!producto) throw new NotFoundException('No encontramos uno de los productos.');
-        if (!producto.isActive) {
-          throw new ConflictException(`"${producto.name}" ya no está a la venta.`);
-        }
-        if (producto.priceCents !== item.unitPriceCents) {
-          throw new ConflictException(
-            `Cambió el precio de "${producto.name}". Revisá el total antes de cobrar.`,
-          );
-        }
-        return { ...item, producto };
-      });
+      const sale = await this.prepare(tx, session, input);
+      return this.persist(tx, { ...session, turnoId, requestId: input.requestId }, sale);
+    }, SALE_TRANSACTION);
+  }
 
-      const sale = calculateSale(items, input.discount);
-      if (sale.totalCents === 0) throw new BadRequestException('El total no puede ser cero.');
-      if (sumCents(sale.lines.map((line) => line.grossCents)) > MAX_PRICE_CENTS) {
-        throw new BadRequestException('El total de la venta es demasiado alto.');
+  /** Controla precios, descuentos y pagos, y deja la venta calculada. No guarda nada. */
+  async prepare(
+    db: Pick<TenantTx, 'producto' | 'datosFiscales'>,
+    session: ActiveSession,
+    input: CreateVenta,
+  ): Promise<PreparedSale> {
+    const productos = new Map(
+      (
+        await db.producto.findMany({
+          where: { id: { in: input.items.map((item) => item.productoId) } },
+        })
+      ).map((producto) => [producto.id, producto]),
+    );
+    const items = input.items.map((item) => {
+      const producto = productos.get(item.productoId);
+      if (!producto) throw new NotFoundException('No encontramos uno de los productos.');
+      if (!producto.isActive) {
+        throw new ConflictException(`"${producto.name}" ya no está a la venta.`);
       }
-      const maxPercent = maxDiscountPercent(session);
-      if (maxPercent !== null && !isDiscountAllowed(sale, maxPercent)) {
-        throw new ForbiddenException(
-          `Tu descuento máximo es ${maxPercent.toLocaleString('es-AR')} %. Pedile a un encargado.`,
+      if (producto.priceCents !== item.unitPriceCents) {
+        throw new ConflictException(
+          `Cambió el precio de "${producto.name}". Revisá el total antes de cobrar.`,
         );
       }
-      const settlement = settlePayments(sale.totalCents, input.payments);
-      if (settlement.missingCents > 0) throw new BadRequestException('El pago no cubre el total.');
-      if (settlement.isOverpaid) {
-        throw new BadRequestException('Los pagos superan el total. Solo el efectivo da vuelto.');
-      }
+      return { ...item, producto };
+    });
 
-      const { lastSaleNumber: number } = await tx.sucursal.update({
-        where: { id: sucursalId },
-        data: { lastSaleNumber: { increment: 1 } },
-        select: { lastSaleNumber: true },
-      });
-      const { id: ventaId } = await tx.venta.create({
-        data: {
-          comercioId,
-          sucursalId,
-          turnoId,
-          usuarioId,
-          requestId: input.requestId,
-          number,
-          subtotalCents: sale.subtotalCents,
-          discountCents: sale.discountCents,
-          totalCents: sale.totalCents,
-        },
-      });
-      await tx.ventaItem.createMany({
-        data: items.map(({ producto, quantity, unitPriceCents }, position) => ({
-          comercioId,
-          ventaId,
-          productoId: producto.id,
-          position,
-          name: producto.name,
-          quantity,
-          unitPriceCents,
-          costCents: producto.costCents,
-          ivaRate: producto.ivaRate,
-          discountCents: sale.lines[position]?.discountCents ?? 0,
-          totalCents: sale.lines[position]?.totalCents ?? 0,
-        })),
-      });
-      await tx.ventaPago.createMany({
-        data: settlement.payments.map((payment) => ({ ...payment, comercioId, ventaId })),
-      });
-      await tx.movimientoCaja.createMany({
-        data: settlement.payments.map(({ method, amountCents }) => ({
-          comercioId,
-          turnoId,
-          ventaId,
-          usuarioId,
-          type: 'VENTA' as const,
-          method,
-          amountCents,
-        })),
-      });
-      await this.stock.change(tx, session, {
-        sucursalId,
-        mode: 'SUMAR',
-        type: 'VENTA',
-        reason: `Venta ${number}`,
-        items: items.map(({ productoId, quantity }) => ({ productoId, quantity: `-${quantity}` })),
-      });
-      await this.comprobantes.createForVenta(
-        tx,
-        session,
-        { ventaId, totalCents: sale.totalCents },
-        input.customer,
+    const sale = calculateSale(items, input.discount);
+    if (sale.totalCents === 0) throw new BadRequestException('El total no puede ser cero.');
+    if (sumCents(sale.lines.map((line) => line.grossCents)) > MAX_PRICE_CENTS) {
+      throw new BadRequestException('El total de la venta es demasiado alto.');
+    }
+    const maxPercent = maxDiscountPercent(session);
+    if (maxPercent !== null && !isDiscountAllowed(sale, maxPercent)) {
+      throw new ForbiddenException(
+        `Tu descuento máximo es ${maxPercent.toLocaleString('es-AR')} %. Pedile a un encargado.`,
       );
-      return ventaId;
-    }, TRANSACTION);
+    }
+    const settlement = settlePayments(sale.totalCents, input.payments);
+    if (settlement.missingCents > 0) throw new BadRequestException('El pago no cubre el total.');
+    if (settlement.isOverpaid) {
+      throw new BadRequestException('Los pagos superan el total. Solo el efectivo da vuelto.');
+    }
+    await this.comprobantes.checkCustomer(db, session, sale.totalCents, input.customer);
+    return {
+      items: items.map(({ producto, quantity, unitPriceCents }, position) => ({
+        productoId: producto.id,
+        name: producto.name,
+        quantity,
+        unitPriceCents,
+        costCents: producto.costCents,
+        ivaRate: producto.ivaRate,
+        discountCents: sale.lines[position]?.discountCents ?? 0,
+        totalCents: sale.lines[position]?.totalCents ?? 0,
+      })),
+      subtotalCents: sale.subtotalCents,
+      discountCents: sale.discountCents,
+      totalCents: sale.totalCents,
+      payments: settlement.payments,
+      customer: input.customer,
+    };
+  }
+
+  /**
+   * Guarda una venta ya calculada, con el turno bloqueado por quien llama. No la vuelve a
+   * controlar: puede ser un QR que el cliente ya pagó.
+   */
+  async persist(tx: TenantTx, origin: SaleOrigin, sale: PreparedSale): Promise<string> {
+    const { comercioId, sucursalId, currentUserId: usuarioId, turnoId, requestId } = origin;
+    const { items, payments, subtotalCents, discountCents, totalCents } = sale;
+    const { lastSaleNumber: number } = await tx.sucursal.update({
+      where: { id: sucursalId },
+      data: { lastSaleNumber: { increment: 1 } },
+      select: { lastSaleNumber: true },
+    });
+    const { id: ventaId } = await tx.venta.create({
+      data: {
+        comercioId,
+        sucursalId,
+        turnoId,
+        usuarioId,
+        requestId,
+        number,
+        subtotalCents,
+        discountCents,
+        totalCents,
+      },
+    });
+    await tx.ventaItem.createMany({
+      data: items.map((item, position) => ({ ...item, comercioId, ventaId, position })),
+    });
+    await tx.ventaPago.createMany({
+      data: payments.map((payment) => ({ ...payment, comercioId, ventaId })),
+    });
+    await tx.movimientoCaja.createMany({
+      data: payments.map(({ method, amountCents }) => ({
+        comercioId,
+        turnoId,
+        ventaId,
+        usuarioId,
+        type: 'VENTA' as const,
+        method,
+        amountCents,
+      })),
+    });
+    await this.stock.change(tx, origin, {
+      sucursalId,
+      mode: 'SUMAR',
+      type: 'VENTA',
+      reason: `Venta ${number}`,
+      items: items.map(({ productoId, quantity }) => ({ productoId, quantity: `-${quantity}` })),
+    });
+    await this.comprobantes.createForVenta(tx, origin, { ventaId, totalCents }, sale.customer);
+    return ventaId;
   }
 
   async list(session: ActiveSession, { before }: VentaQuery): Promise<VentaSummary[]> {
@@ -296,7 +328,7 @@ export class VentasService {
         })),
       });
       await this.comprobantes.voidForVenta(tx, id);
-    }, TRANSACTION);
+    }, SALE_TRANSACTION);
     void this.emision.run(comercioId);
     return this.get(session, id);
   }

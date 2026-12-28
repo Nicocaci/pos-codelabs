@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MoneyError,
   addCents,
+  centsToDecimal,
   formatARS,
   isCents,
   multiplyCents,
@@ -11,6 +12,23 @@ import {
   sumCents,
   toCents,
 } from './money.js';
+
+describe('centsToDecimal', () => {
+  it.each([
+    [123450, '1234.50'],
+    [100, '1.00'],
+    [5, '0.05'],
+    [0, '0.00'],
+    [-250, '-2.50'],
+  ])('%s → %s', (cents, text) => {
+    expect(centsToDecimal(cents)).toBe(text);
+    expect(toCents(text)).toBe(cents);
+  });
+
+  it('rechaza fracciones de centavo', () => {
+    expect(() => centsToDecimal(1.5)).toThrow(MoneyError);
+  });
+});
 
 describe('toCents', () => {
   it.each([
