@@ -17,15 +17,20 @@ export function CobroQr({
   onBack,
   onRetry,
   onDiscard,
+  leaveLabel = 'Volver al carrito',
+  isLeavable = false,
 }: {
   id: string;
   onPaid: (cobro: Cobro) => void;
   /** Vuelve al carrito para cobrar de otra forma. */
   onBack: (notice: string | null) => void;
-  /** Pide otro QR por la misma venta. */
-  onRetry: () => void;
+  /** Pide otro QR por la misma venta. Sin esto, no se ofrece. */
+  onRetry?: () => void;
   /** El cliente pagó y la venta quedó para resolver: no hay que volver a cobrarla. */
   onDiscard: () => void;
+  leaveLabel?: string;
+  /** Se puede dejar esperando en segundo plano. */
+  isLeavable?: boolean;
 }) {
   const queryClient = useQueryClient();
   const queryKey = ['pos', 'cobro-qr', id];
@@ -61,7 +66,7 @@ export function CobroQr({
   }, [cobro]);
 
   // Sin conexión o con el QR vencido, la caja no puede quedar trabada.
-  const canLeave = query.isError || cobro?.secondsLeft === 0;
+  const canLeave = isLeavable || query.isError || cobro?.secondsLeft === 0;
   const leave = () =>
     onBack(
       'Si el cliente llegó a pagar, la venta se guarda sola. Miralo en "Ventas" antes de cobrar.',
@@ -71,11 +76,13 @@ export function CobroQr({
     return (
       <div role="alert" className="space-y-3">
         <p className="font-semibold text-alerta">El QR venció sin que se pagara.</p>
-        <Button className="w-full" onClick={onRetry}>
-          Generar otro QR
-        </Button>
+        {onRetry && (
+          <Button className="w-full" onClick={onRetry}>
+            Generar otro QR
+          </Button>
+        )}
         <Button className="w-full" variant="secondary" onClick={() => onBack(null)}>
-          Volver al carrito
+          {leaveLabel}
         </Button>
       </div>
     );
@@ -138,7 +145,7 @@ export function CobroQr({
       </Button>
       {canLeave && (
         <Button className="w-full" variant="secondary" onClick={leave}>
-          Volver al carrito
+          {leaveLabel}
         </Button>
       )}
     </div>

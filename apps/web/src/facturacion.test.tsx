@@ -62,6 +62,7 @@ const venta: Venta = {
   totalCents: 135000,
   payments: [{ method: 'EFECTIVO', amountCents: 135000, receivedCents: 135000 }],
   qr: null,
+  devolucion: null,
   voided: null,
   comercioName: 'Kiosco',
   sucursalName: 'Centro',

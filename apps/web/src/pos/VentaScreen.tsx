@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   calculateSale,
+  CobroEnCursoSchema,
   CobroQrSchema,
   CodeSchema,
   formatARS,
@@ -312,6 +313,22 @@ export function VentaScreen({
       isQr,
     );
   };
+  // La ventana se pudo cerrar con un QR a la vista: ese carrito se perdió, pero el cobro sigue.
+  // Se mira solo al entrar: después, cada cobro lo sigue su propio carrito.
+  const [isRecovering, setIsRecovering] = useState(status.isQrAutomatic && !cart.pending);
+  const inProgress = useQuery({
+    queryKey: ['cobro-en-curso'],
+    queryFn: () => getJson('/pagos/qr', CobroEnCursoSchema),
+    enabled: isRecovering,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  const recoveredId = isRecovering ? inProgress.data?.cobro?.id : undefined;
+  const closeRecovered = (message: string | null) => {
+    setIsRecovering(false);
+    setNotice(message);
+    focusSearch();
+  };
   const qrId = cart.qr?.id ?? null;
   const isUnconfirmed = cart.pending !== null && !qrId && !charge.isPending;
   const isLocked = cart.pending !== null;
@@ -508,7 +525,24 @@ export function VentaScreen({
         )}
       </section>
 
-      <aside className="md:sticky md:top-4">
+      <aside className="space-y-4 md:sticky md:top-4">
+        {recoveredId && recoveredId !== qrId && (
+          <Card>
+            <p className="mb-3 font-semibold">Quedó un QR sin terminar en esta caja</p>
+            <CobroQr
+              id={recoveredId}
+              onPaid={({ venta }) => {
+                closeRecovered(venta && `Se pagó el QR: la venta N.º ${venta.number} se guardó.`);
+                // Si ya hay otra venta empezada, no se toca.
+                if (venta && cart.items.length === 0) finishSale(venta);
+              }}
+              onBack={closeRecovered}
+              onDiscard={() => closeRecovered(null)}
+              leaveLabel="Seguir vendiendo"
+              isLeavable
+            />
+          </Card>
+        )}
         <Card>
           {lastSale && cart.items.length === 0 ? (
             <div role="status" className="space-y-3">

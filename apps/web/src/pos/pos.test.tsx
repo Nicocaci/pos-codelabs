@@ -9,6 +9,7 @@ import type {
   SessionInfo,
   TurnoSummary,
   Venta,
+  VentaSummary,
 } from '@codelabs-pos/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { auth, id, json, mockApi, owner, renderApp, type Handler } from '../test-utils';
@@ -38,6 +39,7 @@ const venta: Venta = {
   totalCents: 135000,
   payments: [{ method: 'EFECTIVO', amountCents: 135000, receivedCents: 200000 }],
   qr: null,
+  devolucion: null,
   voided: null,
   comercioName: 'Kiosco',
   sucursalName: 'Centro',
@@ -51,6 +53,28 @@ const venta: Venta = {
   factura: null,
   notaCredito: null,
 };
+/** Lo que trae cada fila de la lista de ventas. */
+const toSummary = ({
+  id,
+  number,
+  createdAt,
+  userName,
+  totalCents,
+  payments,
+  qr,
+  devolucion,
+  voided,
+}: Venta): VentaSummary => ({
+  id,
+  number,
+  createdAt,
+  userName,
+  totalCents,
+  payments,
+  qr,
+  devolucion,
+  voided,
+});
 const base: Record<string, Handler> = {
   'POST /auth/refresh': () => auth(owner),
   'GET /pos/estado': () => json(status),
@@ -274,6 +298,7 @@ describe('Cobro con QR automático', () => {
     mockApi({
       ...base,
       'GET /pos/estado': () => json({ ...status, isQrAutomatic: true }),
+      'GET /pagos/qr': () => json({ cobro: null }),
       'POST /pagos/qr': (init) => {
         server.sent.push(bodyOf(init));
         return json(server.cobro, 201);
@@ -316,6 +341,37 @@ describe('Cobro con QR automático', () => {
     renderApp('/pos');
     expect(await screen.findByText('Venta N.º 12 cobrada')).toBeInTheDocument();
     expect(server.sent).toHaveLength(1);
+  });
+
+  it('al reabrir la caja aparece el QR que quedó en curso y se puede cancelar', async () => {
+    const server = mockQr({
+      'GET /pagos/qr': () => json({ cobro: pending }),
+      [`POST /pagos/qr/${pending.id}/cancelar`]: () => json({ ...pending, status: 'CANCELADO' }),
+    });
+    renderApp('/pos');
+    expect(await screen.findByText(/Quedó un QR sin terminar/)).toBeInTheDocument();
+    await screen.findByRole('img', { name: 'Código QR para pagar' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar el QR' }));
+    await waitFor(() => expect(screen.queryByText(/Quedó un QR sin terminar/)).toBeNull());
+    expect(server.sent).toHaveLength(0);
+  });
+
+  it('el QR recuperado se puede dejar atrás, y si se paga no toca la venta empezada', async () => {
+    const server = mockQr({ 'GET /pagos/qr': () => json({ cobro: pending }) });
+    renderApp('/pos');
+    await screen.findByText(/Quedó un QR sin terminar/);
+    await scan('779');
+    await screen.findByText('Coca');
+    server.cobro = paid;
+    expect(await screen.findByText(/venta N.º 12 se guardó/, {}, nextPoll)).toBeInTheDocument();
+    expect(screen.getByText('Coca')).toBeInTheDocument();
+
+    document.body.innerHTML = '';
+    sessionStorage.clear();
+    server.cobro = pending;
+    renderApp('/pos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Seguir vendiendo' }));
+    expect(screen.queryByText(/Quedó un QR sin terminar/)).toBeNull();
   });
 
   it('cancelar vuelve al carrito con los productos', async () => {
@@ -617,9 +673,22 @@ describe('Caja', () => {
     await waitFor(() => expect(tickets[0]).toContain('Retiro: Pago a proveedor-$ 500,00'));
   });
 
+  it('una venta anulada con QR muestra cómo quedó la devolución', async () => {
+    const voided = { at: venta.createdAt, userName: 'Ana', reason: 'Error' };
+    const devolucion = { status: 'FALLIDA' as const, error: 'No hay dinero suficiente.' };
+    mockApi({
+      ...base,
+      'GET /ventas': () => json([toSummary({ ...venta, qr: 'CONFIRMADO', voided, devolucion })]),
+    });
+    renderApp('/pos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ventas' }));
+    expect(await screen.findByText(/No se pudo devolver el pago/)).toHaveTextContent(
+      'No hay dinero suficiente.',
+    );
+  });
+
   it('el cajero no ve el botón de anular; el encargado sí', async () => {
-    const { voided, number, createdAt, userName, totalCents, payments, qr } = venta;
-    const summary = { id: venta.id, voided, number, createdAt, userName, totalCents, payments, qr };
+    const summary = toSummary(venta);
     const open = async (role: SessionInfo['user']['role']) => {
       mockApi({
         ...base,

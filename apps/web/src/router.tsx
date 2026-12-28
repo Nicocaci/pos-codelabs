@@ -11,6 +11,7 @@ import { EmpleadosPage } from './routes/admin/EmpleadosPage';
 import { FacturacionPage } from './routes/admin/FacturacionPage';
 import { FacturasPage } from './routes/admin/FacturasPage';
 import { ImportarPage } from './routes/admin/ImportarPage';
+import { AutorizarMercadoPagoPage, MercadoPagoPage } from './routes/admin/MercadoPagoPage';
 import { ProductoPage } from './routes/admin/ProductoPage';
 import { ProductosPage } from './routes/admin/ProductosPage';
 import { SucursalesPage } from './routes/admin/SucursalesPage';
@@ -42,6 +43,8 @@ export const routes: RouteObject[] = [
           { path: 'cierres/:id', element: <CierrePage /> },
           { path: 'facturacion', element: <FacturasPage /> },
           { path: 'facturacion/configuracion', element: <FacturacionPage /> },
+          { path: 'mercado-pago', element: <MercadoPagoPage /> },
+          { path: 'mercado-pago/autorizar', element: <AutorizarMercadoPagoPage /> },
           { path: 'cajas', element: <CajasPage /> },
           { path: 'sucursales', element: <SucursalesPage /> },
           { path: 'comercio', element: <ComercioPage /> },

@@ -14,6 +14,11 @@ import { getJson, sendJson } from '../lib/api';
 import { formatDate, readForm } from '../lib/forms';
 
 const PAGE_SIZE = 50;
+const DEVOLUCION_TEXTS = {
+  PENDIENTE: 'Devolución del QR pedida. Se confirma sola.',
+  HECHA: 'El pago con QR se devolvió.',
+  FALLIDA: 'No se pudo devolver el pago con QR. Resolvelo en el panel, en Mercado Pago.',
+};
 const QR_NAMES = { CONFIRMADO: 'QR confirmado', MANUAL: 'QR manual' };
 
 function VentaRow({
@@ -63,6 +68,11 @@ function VentaRow({
               Anulada por {venta.voided.userName}: {venta.voided.reason}
             </p>
           )}
+          {venta.devolucion && (
+            <p className={`text-sm ${venta.devolucion.status === 'HECHA' ? '' : 'text-alerta'}`}>
+              {DEVOLUCION_TEXTS[venta.devolucion.status]} {venta.devolucion.error}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" disabled={print.isPending} onClick={() => print.mutate()}>
@@ -84,7 +94,7 @@ function VentaRow({
           <Field label="Motivo de la anulación" name="reason" maxLength={160} required autoFocus />
           {venta.qr === 'CONFIRMADO' && (
             <p className="text-sm text-alerta">
-              Se pagó con QR: devolvé el dinero desde la app de Mercado Pago. Anular no lo devuelve.
+              El pago con QR se le devuelve al cliente por Mercado Pago.
             </p>
           )}
           <ErrorText error={voidVenta.error} />

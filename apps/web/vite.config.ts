@@ -48,6 +48,8 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       strictPort: true,
+      // Túnel de Cloudflare: Mercado Pago solo vuelve a direcciones https.
+      allowedHosts: ['.trycloudflare.com'],
       proxy: {
         // En desarrollo, /api/* se reenvía a la api: mismo origen, sin CORS.
         '/api': {
