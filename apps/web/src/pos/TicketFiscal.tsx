@@ -8,32 +8,12 @@ import {
   type Comprobante,
   type Venta,
 } from '@codelabs-pos/shared';
-import { create } from 'qrcode';
+import { QrCode } from '../components/QrCode';
 import { formatDay } from '../lib/forms';
 import { TicketRow } from './TicketRow';
 
 const voucherName = (kind: Comprobante['kind'], { letter }: Autorizacion) =>
   `${CLASE_COMPROBANTE_NAMES[kind]} ${letter}`;
-
-function Qr({ url }: { url: string }) {
-  const { modules } = create(url, { errorCorrectionLevel: 'M' });
-  const { size } = modules;
-  const path = Array.from({ length: size * size }, (_, index) =>
-    modules.data[index] ? `M${index % size} ${Math.floor(index / size)}h1v1h-1z` : '',
-  ).join('');
-  return (
-    <svg
-      role="img"
-      aria-label="Código QR de ARCA"
-      viewBox={`-4 -4 ${size + 8} ${size + 8}`}
-      shapeRendering="crispEdges"
-      // Lleva muchos datos: más chico no se lee bien impreso.
-      style={{ width: '40mm', height: '40mm', margin: '0 auto' }}
-    >
-      <path d={path} fill="black" />
-    </svg>
-  );
-}
 
 export function FiscalHeader({
   venta,
@@ -99,7 +79,12 @@ export function FiscalFooter({ authorization }: { authorization: Autorizacion })
         </div>
       )}
       <div className="mt-2 text-center">
-        <Qr url={qrUrl} />
+        <QrCode
+          text={qrUrl}
+          label="Código QR de ARCA"
+          // Lleva muchos datos: más chico no se lee bien impreso.
+          style={{ width: '40mm', height: '40mm', margin: '0 auto' }}
+        />
         <p>CAE N.º {cae}</p>
         <p>Vencimiento del CAE: {formatDay(caeExpiresAt)}</p>
       </div>

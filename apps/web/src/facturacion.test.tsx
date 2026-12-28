@@ -19,6 +19,7 @@ const status: PosStatus = {
   ticketWidthMm: 80,
   maxDiscountPercent: null,
   isInvoicing: true,
+  isQrAutomatic: false,
 };
 const tv: PosProducto = { id: id(7), name: 'TV', priceCents: 135000, codes: ['779'], stock: '3' };
 const pending: Comprobante = {
@@ -60,6 +61,7 @@ const venta: Venta = {
   userName: 'Ana',
   totalCents: 135000,
   payments: [{ method: 'EFECTIVO', amountCents: 135000, receivedCents: 135000 }],
+  qr: null,
   voided: null,
   comercioName: 'Kiosco',
   sucursalName: 'Centro',

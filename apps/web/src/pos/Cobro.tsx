@@ -35,15 +35,19 @@ function readPayments(
 export function Cobro({
   totalCents,
   isPending,
+  isQrAutomatic,
   onCharge,
 }: {
   totalCents: number;
   isPending: boolean;
-  onCharge: (payments: PaymentInput[]) => void;
+  /** El QR se genera con Mercado Pago, salvo que se elija registrarlo a mano. */
+  isQrAutomatic: boolean;
+  onCharge: (payments: PaymentInput[], isAutomatic: boolean) => void;
 }) {
   // null: pago combinado, con un importe por medio.
   const [method, setMethod] = useState<MedioPago | null>('EFECTIVO');
   const [amounts, setAmounts] = useState<Partial<Record<MedioPago, string>>>({});
+  const [isManualQr, setIsManualQr] = useState(false);
   const setAmount = (item: MedioPago, text: string) =>
     setAmounts((current) => ({ ...current, [item]: text }));
 
@@ -61,8 +65,10 @@ export function Cobro({
   }
   const canCharge =
     totalCents > 0 && !isPending && !error && settlement !== null && settlement.missingCents === 0;
+  const canUseQr = isQrAutomatic && payments.some((payment) => payment.method === 'QR');
+  const isAutomatic = canUseQr && !isManualQr;
   const charge = () => {
-    if (canCharge) onCharge(payments);
+    if (canCharge) onCharge(payments, isAutomatic);
   };
   useHotkeys({ F9: charge });
 
@@ -78,6 +84,7 @@ export function Cobro({
             onClick={() => {
               setMethod(item);
               setAmounts({});
+              setIsManualQr(false);
             }}
           >
             {MEDIO_PAGO_NAMES[item]}
@@ -90,6 +97,7 @@ export function Cobro({
           onClick={() => {
             setMethod(null);
             setAmounts({});
+            setIsManualQr(false);
           }}
         >
           Combinar
@@ -143,8 +151,19 @@ export function Cobro({
           Vuelto <span className="font-mono">{formatARS(settlement.changeCents)}</span>
         </p>
       )}
+      {canUseQr && (
+        <label className="flex min-h-12 items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="size-5 accent-reactivo"
+            checked={isManualQr}
+            onChange={(event) => setIsManualQr(event.target.checked)}
+          />
+          Registrar a mano: ya vi el pago en el celular
+        </label>
+      )}
       <Button className="min-h-16 w-full text-xl" disabled={!canCharge} onClick={charge}>
-        {isPending ? 'Cobrando…' : 'Cobrar (F9)'}
+        {isPending ? 'Cobrando…' : isAutomatic ? 'Mostrar QR (F9)' : 'Cobrar (F9)'}
       </Button>
     </div>
   );

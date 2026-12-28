@@ -14,6 +14,7 @@ import { getJson, sendJson } from '../lib/api';
 import { formatDate, readForm } from '../lib/forms';
 
 const PAGE_SIZE = 50;
+const QR_NAMES = { CONFIRMADO: 'QR confirmado', MANUAL: 'QR manual' };
 
 function VentaRow({
   venta,
@@ -51,7 +52,11 @@ function VentaRow({
           </p>
           <p className="text-sm text-bata/70">
             {formatDate(venta.createdAt)} · {venta.userName} ·{' '}
-            {venta.payments.map(({ method }) => MEDIO_PAGO_NAMES[method]).join(' + ')}
+            {venta.payments
+              .map(({ method }) =>
+                method === 'QR' && venta.qr ? QR_NAMES[venta.qr] : MEDIO_PAGO_NAMES[method],
+              )
+              .join(' + ')}
           </p>
           {venta.voided && (
             <p className="text-sm text-alerta">
@@ -77,6 +82,11 @@ function VentaRow({
           onSubmit={(event) => voidVenta.mutate(readForm(event)('reason'))}
         >
           <Field label="Motivo de la anulación" name="reason" maxLength={160} required autoFocus />
+          {venta.qr === 'CONFIRMADO' && (
+            <p className="text-sm text-alerta">
+              Se pagó con QR: devolvé el dinero desde la app de Mercado Pago. Anular no lo devuelve.
+            </p>
+          )}
           <ErrorText error={voidVenta.error} />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="warning" disabled={voidVenta.isPending}>

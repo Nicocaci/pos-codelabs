@@ -23,9 +23,17 @@ export interface Cart {
   selectedId: string | null;
   /** Cobro enviado del que no se sabe si se guardó: se reintenta tal cual, con su requestId. */
   pending: CreateVentaInput | null;
+  /** El cobro pendiente es con QR automático. `id` es null hasta que la api lo confirma. */
+  qr?: { id: string | null } | null;
 }
 
-export const EMPTY_CART: Cart = { items: [], discount: null, selectedId: null, pending: null };
+export const EMPTY_CART: Cart = {
+  items: [],
+  discount: null,
+  selectedId: null,
+  pending: null,
+  qr: null,
+};
 
 export function addProducto(cart: Cart, producto: PosProducto): Cart {
   const current = cart.items.find((item) => item.productoId === producto.id);
@@ -56,7 +64,7 @@ export function updateItem(cart: Cart, id: string, change: Partial<CartItem>): C
 export function removeItem(cart: Cart, id: string): Cart {
   const items = cart.items.filter((item) => item.productoId !== id);
   // Sin productos no queda nada que descontar.
-  if (items.length === 0) return { ...EMPTY_CART, pending: cart.pending };
+  if (items.length === 0) return { ...EMPTY_CART, pending: cart.pending, qr: cart.qr ?? null };
   const selectedId = cart.selectedId === id ? (items.at(-1)?.productoId ?? null) : cart.selectedId;
   return { ...cart, items, selectedId };
 }

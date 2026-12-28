@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import type {
   CashMovement,
   CierreDetail,
+  CobroQr,
   CreateVentaInput,
   PosProducto,
   PosStatus,
@@ -20,6 +21,7 @@ const status: PosStatus = {
   ticketWidthMm: 58,
   maxDiscountPercent: null,
   isInvoicing: false,
+  isQrAutomatic: false,
 };
 const coca: PosProducto = {
   id: id(7),
@@ -35,6 +37,7 @@ const venta: Venta = {
   userName: 'Ana',
   totalCents: 135000,
   payments: [{ method: 'EFECTIVO', amountCents: 135000, receivedCents: 200000 }],
+  qr: null,
   voided: null,
   comercioName: 'Kiosco',
   sucursalName: 'Centro',
@@ -241,6 +244,145 @@ describe('Pantalla de venta', () => {
     expect(ticket).toContain('Venta N.º 12');
     expect(ticket).toContain('No válido como factura');
     await waitFor(() => expect(document.querySelector('.ticket')).toBeNull());
+  });
+});
+
+describe('Cobro con QR automático', () => {
+  const pending: CobroQr = {
+    id: id(4),
+    status: 'PENDIENTE',
+    amountCents: 135000,
+    qrData: '00020101021243650016COM.MERCADOLIBRE',
+    secondsLeft: 299,
+    isTest: true,
+    error: null,
+    venta: null,
+  };
+  const paid: CobroQr = {
+    ...pending,
+    status: 'PAGADO',
+    venta: {
+      ...venta,
+      payments: [{ method: 'QR', amountCents: 135000, receivedCents: 135000 }],
+      changeCents: 0,
+      qr: 'CONFIRMADO',
+    },
+  };
+  /** La api con Mercado Pago conectado. `server.cobro` es lo que responde al consultar. */
+  const mockQr = (handlers: Record<string, Handler> = {}) => {
+    const server = { cobro: pending, sent: [] as CreateVentaInput[] };
+    mockApi({
+      ...base,
+      'GET /pos/estado': () => json({ ...status, isQrAutomatic: true }),
+      'POST /pagos/qr': (init) => {
+        server.sent.push(bodyOf(init));
+        return json(server.cobro, 201);
+      },
+      [`GET /pagos/qr/${pending.id}`]: () => json(server.cobro),
+      ...handlers,
+    });
+    return server;
+  };
+  const showQr = async () => {
+    renderApp('/pos');
+    await scan('779');
+    await screen.findByText('Coca');
+    fireEvent.click(screen.getByRole('button', { name: 'QR' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar QR (F9)' }));
+  };
+  const nextPoll = { timeout: 4000 };
+
+  it('muestra el QR, espera el pago y termina la venta sola', async () => {
+    const server = mockQr();
+    await showQr();
+    expect(await screen.findByRole('img', { name: 'Código QR para pagar' })).toBeInTheDocument();
+    expect(screen.getByText('4:59')).toBeInTheDocument();
+    expect(screen.getByText(/sin dinero real/)).toBeInTheDocument();
+    expect(server.sent[0]?.payments).toEqual([{ method: 'QR', amountCents: 135000 }]);
+    // Con el QR en pantalla el carrito no se toca.
+    expect(screen.getByRole('button', { name: 'Quitar Coca' })).toBeDisabled();
+
+    server.cobro = paid;
+    expect(await screen.findByText('Venta N.º 12 cobrada', {}, nextPoll)).toBeInTheDocument();
+    expect(screen.getByText('Escaneá el primer producto.')).toBeInTheDocument();
+  });
+
+  it('al recargar sigue esperando el mismo cobro', async () => {
+    const server = mockQr();
+    await showQr();
+    await screen.findByRole('img', { name: 'Código QR para pagar' });
+    document.body.innerHTML = '';
+    server.cobro = paid;
+    renderApp('/pos');
+    expect(await screen.findByText('Venta N.º 12 cobrada')).toBeInTheDocument();
+    expect(server.sent).toHaveLength(1);
+  });
+
+  it('cancelar vuelve al carrito con los productos', async () => {
+    let answer = () => json({ message: 'El cliente está pagando.' }, 409);
+    mockQr({ [`POST /pagos/qr/${pending.id}/cancelar`]: () => answer() });
+    await showQr();
+    await screen.findByRole('img', { name: 'Código QR para pagar' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar el QR' }));
+    expect(await screen.findByText('El cliente está pagando.')).toBeInTheDocument();
+
+    answer = () => json({ ...pending, status: 'CANCELADO' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar el QR' }));
+    expect(await screen.findByRole('button', { name: 'Cobrar (F9)' })).toBeEnabled();
+    expect(screen.getByText('Coca')).toBeInTheDocument();
+  });
+
+  it('si vence, genera otro con un identificador nuevo', async () => {
+    const server = mockQr();
+    server.cobro = { ...pending, status: 'VENCIDO', secondsLeft: 0 };
+    await showQr();
+    const retry = await screen.findByRole('button', { name: 'Generar otro QR' });
+    server.cobro = pending;
+    fireEvent.click(retry);
+    await waitFor(() => expect(server.sent).toHaveLength(2));
+    expect(server.sent[1]?.requestId).not.toBe(server.sent[0]?.requestId);
+    expect(server.sent[1]?.items).toEqual(server.sent[0]?.items);
+  });
+
+  it('un pago para resolver avisa que no se cobre de nuevo', async () => {
+    const server = mockQr();
+    server.cobro = { ...pending, status: 'PARA_RESOLVER', error: 'La caja estaba cerrada.' };
+    await showQr();
+    expect(await screen.findByText(/No la cobres de nuevo/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    expect(screen.getByText('Escaneá el primer producto.')).toBeInTheDocument();
+  });
+
+  it('sin conexión deja volver al carrito, con una advertencia', async () => {
+    mockQr({
+      [`GET /pagos/qr/${pending.id}`]: () => {
+        throw new TypeError('Failed to fetch');
+      },
+    });
+    await showQr();
+    fireEvent.click(await screen.findByRole('button', { name: 'Volver al carrito' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Si el cliente llegó a pagar');
+    expect(screen.getByRole('button', { name: 'Cobrar (F9)' })).toBeEnabled();
+  });
+
+  it('se puede registrar a mano, sin pedir el QR', async () => {
+    const sent: CreateVentaInput[] = [];
+    const server = mockQr({
+      'POST /ventas': (init) => {
+        sent.push(bodyOf(init));
+        return json({ ...venta, qr: 'MANUAL' }, 201);
+      },
+    });
+    renderApp('/pos');
+    await scan('779');
+    await screen.findByText('Coca');
+    expect(screen.queryByLabelText(/Registrar a mano/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'QR' }));
+    fireEvent.click(screen.getByLabelText(/Registrar a mano/));
+    press('F9');
+    expect(await screen.findByText('Venta N.º 12 cobrada')).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+    expect(server.sent).toHaveLength(0);
   });
 });
 
@@ -476,8 +618,8 @@ describe('Caja', () => {
   });
 
   it('el cajero no ve el botón de anular; el encargado sí', async () => {
-    const { voided, number, createdAt, userName, totalCents, payments } = venta;
-    const summary = { id: venta.id, voided, number, createdAt, userName, totalCents, payments };
+    const { voided, number, createdAt, userName, totalCents, payments, qr } = venta;
+    const summary = { id: venta.id, voided, number, createdAt, userName, totalCents, payments, qr };
     const open = async (role: SessionInfo['user']['role']) => {
       mockApi({
         ...base,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   calculateSale,
+  CobroQrSchema,
   CodeSchema,
   formatARS,
   formatQuantity,
@@ -33,6 +34,7 @@ import {
   type CartItem,
 } from './cart';
 import { Cobro } from './Cobro';
+import { CobroQr } from './CobroQr';
 import { DiscountForm } from './DiscountForm';
 import { waitForFactura } from './factura';
 import { useHotkeys } from './hotkeys';
@@ -237,27 +239,38 @@ export function VentaScreen({
       focusSearch();
     },
   });
+  const finishSale = (venta: Venta) => {
+    setCart(EMPTY_CART);
+    setLastSale(venta);
+    setCustomer(NO_CUSTOMER);
+    setNotice(null);
+    setMode('sale');
+    focusSearch();
+    // Mientras sale la factura se puede seguir vendiendo.
+    setWaitingId(venta.factura?.status === 'PENDIENTE' ? venta.id : null);
+    void waitForFactura(venta).then((ready) => {
+      setLastSale((current) => (current?.id === ready.id ? ready : current));
+      setWaitingId((current) => (current === ready.id ? null : current));
+      if (autoPrint) onPrint(ready);
+    });
+  };
+  /** Vuelve al carrito con la venta tal como estaba. */
+  const unlock = (message: string | null = null) => {
+    setCart((current) => ({ ...current, pending: null, qr: null }));
+    setNotice(message);
+    focusSearch();
+  };
   const charge = useMutation({
-    mutationFn: (body: CreateVentaInput) => sendJson('POST', '/ventas', body, VentaSchema),
-    onSuccess: (venta) => {
-      setCart(EMPTY_CART);
-      setLastSale(venta);
-      setCustomer(NO_CUSTOMER);
-      setNotice(null);
-      setMode('sale');
-      focusSearch();
-      // Mientras sale la factura se puede seguir vendiendo.
-      setWaitingId(venta.factura?.status === 'PENDIENTE' ? venta.id : null);
-      void waitForFactura(venta).then((ready) => {
-        setLastSale((current) => (current?.id === ready.id ? ready : current));
-        setWaitingId((current) => (current === ready.id ? null : current));
-        if (autoPrint) onPrint(ready);
-      });
+    mutationFn: async ({ body, isQr }: { body: CreateVentaInput; isQr: boolean }) => {
+      if (!isQr) return finishSale(await sendJson('POST', '/ventas', body, VentaSchema));
+      // Con QR la venta todavía no existe: queda esperando el pago.
+      const { id } = await sendJson('POST', '/pagos/qr', body, CobroQrSchema);
+      setCart((current) => ({ ...current, qr: { id } }));
     },
     onError: (error) => {
       // Con una respuesta clara de la api se sabe que no se guardó. Si no, queda pendiente.
       if (!(error instanceof ApiError) || !error.status || error.status >= 500) return;
-      setCart((current) => ({ ...current, pending: null }));
+      setCart((current) => ({ ...current, pending: null, qr: null }));
       if (error.status === 409) {
         void refreshPrices(cart.items.map((item) => item.productoId));
         onStatusChange();
@@ -267,14 +280,14 @@ export function VentaScreen({
       isCharging.current = false;
     },
   });
-  const send = (body: CreateVentaInput) => {
+  const send = (body: CreateVentaInput, isQr: boolean) => {
     if (isCharging.current) return;
     isCharging.current = true;
     setNotice(null);
-    setCart((current) => ({ ...current, pending: body }));
-    charge.mutate(body);
+    setCart((current) => ({ ...current, pending: body, qr: isQr ? { id: null } : null }));
+    charge.mutate({ body, isQr });
   };
-  const onCharge = (payments: PaymentInput[]) => {
+  const onCharge = (payments: PaymentInput[], isQr: boolean) => {
     let buyer: Customer | null = null;
     try {
       if (needsCustomer) buyer = readCustomer(customer);
@@ -282,20 +295,25 @@ export function VentaScreen({
       setNotice((error as Error).message);
       return;
     }
-    send({
-      requestId: crypto.randomUUID(),
-      items: cart.items.map(({ productoId, quantity, unitPriceCents, discount }) => ({
-        productoId,
-        quantity,
-        unitPriceCents,
-        discount,
-      })),
-      discount: cart.discount,
-      payments,
-      ...(buyer ? { customer: buyer } : {}),
-    });
+    const items = cart.items.map(({ productoId, quantity, unitPriceCents, discount }) => ({
+      productoId,
+      quantity,
+      unitPriceCents,
+      discount,
+    }));
+    send(
+      {
+        requestId: crypto.randomUUID(),
+        items,
+        discount: cart.discount,
+        payments,
+        ...(buyer ? { customer: buyer } : {}),
+      },
+      isQr,
+    );
   };
-  const isUnconfirmed = cart.pending !== null && !charge.isPending;
+  const qrId = cart.qr?.id ?? null;
+  const isUnconfirmed = cart.pending !== null && !qrId && !charge.isPending;
   const isLocked = cart.pending !== null;
 
   useHotkeys({
@@ -531,12 +549,32 @@ export function VentaScreen({
                   <CustomerFields value={customer} onChange={setCustomer} />
                 </>
               )}
-              {isUnconfirmed ? (
+              {qrId ? (
+                <CobroQr
+                  key={qrId}
+                  id={qrId}
+                  onPaid={({ venta }) => venta && finishSale(venta)}
+                  onBack={unlock}
+                  onRetry={() => {
+                    if (cart.pending) {
+                      send({ ...cart.pending, requestId: crypto.randomUUID() }, true);
+                    }
+                  }}
+                  onDiscard={() => {
+                    setCart(EMPTY_CART);
+                    setCustomer(NO_CUSTOMER);
+                    focusSearch();
+                  }}
+                />
+              ) : isUnconfirmed ? (
                 <div role="alert" className="space-y-3">
                   <p className="font-semibold text-alerta">
                     No sabemos si la venta se guardó. Reintentá: no se cobra dos veces.
                   </p>
-                  <Button className="w-full" onClick={() => cart.pending && send(cart.pending)}>
+                  <Button
+                    className="w-full"
+                    onClick={() => cart.pending && send(cart.pending, Boolean(cart.qr))}
+                  >
                     Reintentar
                   </Button>
                   <Button
@@ -544,8 +582,7 @@ export function VentaScreen({
                     variant="secondary"
                     onClick={() => {
                       charge.reset();
-                      setCart((current) => ({ ...current, pending: null }));
-                      setNotice('Revisá en "Ventas" que no haya quedado guardada.');
+                      unlock('Revisá en "Ventas" que no haya quedado guardada.');
                     }}
                   >
                     Volver al carrito
@@ -557,10 +594,11 @@ export function VentaScreen({
                   key={cart.items.length === 0 ? 'vacio' : 'venta'}
                   totalCents={sale.totalCents}
                   isPending={charge.isPending}
+                  isQrAutomatic={status.isQrAutomatic}
                   onCharge={onCharge}
                 />
               )}
-              {!isUnconfirmed && <ErrorText error={charge.error} />}
+              {!isUnconfirmed && !qrId && <ErrorText error={charge.error} />}
               <div className="grid grid-cols-2 gap-2">
                 <Button
                   variant="secondary"
