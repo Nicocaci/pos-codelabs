@@ -15,7 +15,7 @@ El MVP es la versión mínima que un comercio puede usar todos los días: cargar
 - [x] 3. **Punto de venta**: escaneo o búsqueda, carrito, descuentos, medios de pago (efectivo, QR, débito/crédito como registro manual, transferencia) y ticket
 - [x] 4. **Caja**: arqueo detallado, ingresos y retiros de efectivo (la apertura y el cierre mínimos están en el 3)
 - [x] 5. **Facturación ARCA**: factura B y C, nota de crédito. Primero en homologación
-- [ ] 6. **Mercado Pago**: QR dinámico con confirmación automática por webhook. En dos partes: **6A** (cobro en la caja con un token de prueba, falta probarlo con un pago real) y **6B** (conexión por OAuth, alta de sucursales y cajas, devoluciones y pagos para resolver)
+- [ ] 6. **Mercado Pago**: QR dinámico con confirmación automática por webhook. En dos partes: **6A** (cobro en la caja con un token de prueba: terminada y probada con pagos desde el celular) y **6B** (conexión por OAuth, alta de sucursales y cajas, devoluciones y pagos para resolver)
 - [ ] 7. **Reportes básicos**: ventas por día, producto, medio de pago y cajero
 
 ### Fuera del MVP (no construir todavía)
@@ -115,7 +115,7 @@ packages/
 
 - **API de Orders** (`/v1/orders`, `type: "qr"`, modo dinámico), sin SDK. Cada caja necesita su sucursal y su caja creadas en Mercado Pago (`Sucursal.mpStoreId`, `Caja.mpPosId`).
 - **La venta se guarda cuando el pago se confirma**, no al mostrar el QR. Mientras tanto hay un `CobroQr` con la venta ya calculada: un cambio de precio en el medio no la modifica.
-- **El webhook solo avisa**: con cada aviso firmado se consulta la order, y vale lo que diga Mercado Pago (estado, referencia e importe exacto). Si el aviso no llega, lo confirman la consulta de la caja o una tarea cada 30 segundos.
+- **El webhook solo avisa**: con cada aviso firmado se consulta la order, y vale lo que diga Mercado Pago (estado, referencia e importe exacto). Si el aviso no llega, lo confirman la consulta de la caja o una tarea cada 30 segundos. Con credenciales de prueba se configura en la cuenta vendedora de prueba; con OAuth, en la aplicación de Codelabs.
 - **El QR vence a los 5 minutos.** En un pago combinado lleva solo su parte.
 - **QR manual**: se mantiene como respaldo, sin confirmación, y se distingue en la lista de ventas (`qr: CONFIRMADO | MANUAL`).
 - **Cierre de caja**: no se cierra con un cobro sin terminar. Si ya venció y no se pudo confirmar, solo dueño o encargado.
