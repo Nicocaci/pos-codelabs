@@ -15,7 +15,7 @@ El MVP es la versión mínima que un comercio puede usar todos los días: cargar
 - [x] 3. **Punto de venta**: escaneo o búsqueda, carrito, descuentos, medios de pago (efectivo, QR, débito/crédito como registro manual, transferencia) y ticket
 - [x] 4. **Caja**: arqueo detallado, ingresos y retiros de efectivo (la apertura y el cierre mínimos están en el 3)
 - [x] 5. **Facturación ARCA**: factura B y C, nota de crédito. Primero en homologación
-- [ ] 6. **Mercado Pago**: QR dinámico con confirmación automática por webhook. En dos partes: **6A** (cobro en la caja con un token de prueba: terminada y probada con pagos desde el celular) y **6B** (conexión por OAuth, alta de sucursales y cajas, devoluciones y pagos para resolver)
+- [ ] 6. **Mercado Pago**: QR dinámico con confirmación automática por webhook. En dos partes: **6A** (cobro en la caja con un token de prueba: terminada y probada con pagos desde el celular) y **6B** (conexión por OAuth, alta de sucursales y cajas, devoluciones y pagos para resolver: programada, falta probarla con la cuenta de prueba)
 - [ ] 7. **Reportes básicos**: ventas por día, producto, medio de pago y cajero
 
 ### Fuera del MVP (no construir todavía)
@@ -119,9 +119,11 @@ packages/
 - **El QR vence a los 5 minutos.** En un pago combinado lleva solo su parte.
 - **QR manual**: se mantiene como respaldo, sin confirmación, y se distingue en la lista de ventas (`qr: CONFIRMADO | MANUAL`).
 - **Cierre de caja**: no se cierra con un cobro sin terminar. Si ya venció y no se pudo confirmar, solo dueño o encargado.
-- **Para resolver**: si entra un pago y la venta no se puede guardar (caja cerrada, importe distinto), el cobro queda `PARA_RESOLVER`. Nunca se descarta un pago.
-- **Conexión (6B)**: OAuth con una sola aplicación de Codelabs. El dueño autoriza desde el panel; no se copian tokens a mano.
-- **Devolución (6B)**: anular una venta con QR confirmado devuelve el pago automáticamente, solo dueño o encargado. Hasta entonces, la caja avisa que se devuelve a mano desde Mercado Pago.
+- **Para resolver**: si entra un pago y la venta no se puede guardar (caja cerrada, importe distinto), el cobro queda `PARA_RESOLVER`. Nunca se descarta un pago. El dueño o el encargado (de esa sucursal) decide desde el panel: guardar la venta en el turno abierto de la misma caja, devolver el dinero o marcarlo como resuelto a mano, con nota.
+- **QR en curso**: si se cierra la ventana con un QR a la vista, al reabrir la caja aparece para seguir esperándolo o cancelarlo.
+- **Conexión**: OAuth (con PKCE) y una sola aplicación de Codelabs. El dueño autoriza desde el panel; no se copian tokens a mano. El token dura 180 días y se renueva solo 30 días antes; si no se puede, el panel pide reconectar. Fuera de producción se piden siempre credenciales de prueba.
+- **Sucursales y cajas**: el dueño carga la dirección real de cada sucursal. Mercado Pago exige coordenadas y una ciudad de su lista. Las cajas nuevas se crean solas.
+- **Devolución**: anular una venta con QR confirmado devuelve el pago completo, solo dueño o encargado. El pedido se guarda con la anulación y se reintenta solo; si Mercado Pago lo rechaza, queda para resolver.
 
 ## Impresión de tickets (MVP)
 
