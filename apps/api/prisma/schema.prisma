@@ -277,6 +277,7 @@ model CambioPrecio {
 }
 
 // Sin fila, el stock es cero. Puede ser negativo: el comercio vende igual.
+// La migración suma un índice parcial con los negativos.
 model Stock {
   id         String  @id @default(uuid(7)) @db.Uuid
   comercioId String  @map("comercio_id") @db.Uuid
@@ -427,11 +428,14 @@ model Venta {
   @@unique([comercioId, requestId])
   @@unique([comercioId, sucursalId, number])
   @@index([comercioId, turnoId, number])
-  @@index([comercioId, createdAt])
+  // Los índices "_reporte" tienen todas las columnas que usan los reportes: así un período largo
+  // se resuelve sin leer las tablas.
+  @@index([comercioId, createdAt, sucursalId, status, usuarioId, id, subtotalCents, discountCents, totalCents], map: "ventas_reporte_idx")
   @@map("ventas")
 }
 
 // Copia los datos del producto al momento de la venta.
+// La migración suma un índice parcial con los ítems que tienen descuento.
 model VentaItem {
   id             String  @id @default(uuid(7)) @db.Uuid
   comercioId     String  @map("comercio_id") @db.Uuid
@@ -452,6 +456,7 @@ model VentaItem {
 
   @@unique([comercioId, ventaId, position])
   @@index([comercioId, productoId])
+  @@index([comercioId, ventaId, productoId, quantity, totalCents], map: "venta_items_reporte_idx")
   @@map("venta_items")
 }
 
@@ -469,6 +474,7 @@ model VentaPago {
   venta    Venta    @relation(fields: [comercioId, ventaId], references: [comercioId, id], onDelete: Restrict)
 
   @@unique([comercioId, ventaId, method])
+  @@index([comercioId, ventaId, method, amountCents], map: "venta_pagos_reporte_idx")
   @@map("venta_pagos")
 }
 
@@ -678,6 +684,8 @@ model Comprobante {
   // Dos ventas nunca comparten un número de ARCA.
   @@unique([comercioId, environment, cuit, salesPoint, kind, letter, number])
   @@index([comercioId, status, createdAt])
+  // La respuesta de ARCA hace que las filas pesen mucho: el reporte no tiene que leerlas.
+  @@index([comercioId, ventaId, kind, status, environment], map: "comprobantes_reporte_idx")
   @@map("comprobantes")
 }
 
