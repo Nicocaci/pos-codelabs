@@ -22,7 +22,7 @@ export function DataTable({
   rows: Row[];
 }) {
   return (
-    <div className="max-h-128 overflow-auto rounded-2xl ring-1 ring-probeta">
+    <div className="max-h-128 scheme-dark overflow-auto rounded-2xl ring-1 ring-probeta">
       <table className="w-full text-left" aria-label={label}>
         <thead className="sticky top-0 bg-probeta text-sm">
           <tr>

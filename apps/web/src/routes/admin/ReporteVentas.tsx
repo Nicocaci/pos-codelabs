@@ -14,11 +14,14 @@ import { formatDay } from '../../lib/forms';
 const QR_NAMES = { CONFIRMADO: 'QR confirmado', MANUAL: 'QR manual' };
 const formatAverage = (cents: number | null) => (cents === null ? '—' : formatARS(cents));
 
+/** Columnas con lugar para el total de un año sin cortarlo en dos renglones. */
+const statsGrid = 'grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-4';
+
 function Stat({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <div>
       <dt className="text-sm text-bata/70">{label}</dt>
-      <dd className="font-mono text-xl">{value}</dd>
+      <dd className="font-mono text-lg whitespace-nowrap">{value}</dd>
       {detail && <dd className="font-mono text-sm text-bata/70">{detail}</dd>}
     </div>
   );
@@ -27,7 +30,7 @@ function Stat({ label, value, detail }: { label: string; value: string; detail?:
 function Resumen({ resumen, facturas }: Pick<Reporte, 'resumen' | 'facturas'>) {
   return (
     <Card>
-      <dl className="grid grid-cols-2 gap-4 md:grid-cols-5" aria-label="Resumen">
+      <dl className={statsGrid} aria-label="Resumen">
         <Stat label="Total vendido" value={formatARS(resumen.totalCents)} />
         <Stat label="Ventas" value={String(resumen.salesCount)} />
         <Stat label="Ticket promedio" value={formatAverage(resumen.averageCents)} />
@@ -39,7 +42,7 @@ function Resumen({ resumen, facturas }: Pick<Reporte, 'resumen' | 'facturas'>) {
         />
       </dl>
       <dl
-        className="mt-5 grid grid-cols-2 gap-4 border-t border-probeta pt-5 md:grid-cols-5"
+        className={`mt-5 border-t border-probeta pt-5 ${statsGrid}`}
         aria-label="Facturación de las ventas"
       >
         <Stat
@@ -60,6 +63,7 @@ function Resumen({ resumen, facturas }: Pick<Reporte, 'resumen' | 'facturas'>) {
   );
 }
 
+/** Del día más nuevo al más viejo: en un período largo, lo reciente queda a la vista. */
 function PorDia({ dias }: Pick<Reporte, 'dias'>) {
   const max = Math.max(1, ...dias.map(({ totalCents }) => totalCents));
   return (
@@ -73,7 +77,7 @@ function PorDia({ dias }: Pick<Reporte, 'dias'>) {
           { label: 'Ventas', isNumber: true },
           { label: 'Total', isNumber: true },
         ]}
-        rows={dias.map(({ day, salesCount, totalCents }) => ({
+        rows={dias.toReversed().map(({ day, salesCount, totalCents }) => ({
           key: day,
           cells: [
             <span className="font-mono">{formatDay(day)}</span>,

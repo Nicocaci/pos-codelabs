@@ -204,11 +204,11 @@ describe('Reportes', () => {
     set(from, '2026-12-17');
     const table = await screen.findByRole('table', { name: 'Ventas por día' });
     expect(cells(table)).toEqual([
-      ['17/12/2026', '', '1', '$ 1.000,00'],
       ['18/12/2026', '', '2', '$ 2.000,00'],
+      ['17/12/2026', '', '1', '$ 1.000,00'],
     ]);
     const bars = [...table.querySelectorAll<HTMLElement>('[style]')];
-    expect(bars.map(({ style }) => style.width)).toEqual(['50%', '100%']);
+    expect(bars.map(({ style }) => style.width)).toEqual(['100%', '50%']);
   });
 
   it('busca un producto sin mostrar los totales del período', async () => {
