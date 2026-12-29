@@ -127,6 +127,11 @@ export function VentasTurno({
       getJson(`/ventas${pageParam ? `?before=${pageParam}` : ''}`, VentaSummarySchema.array()),
     initialPageParam: 0,
     getNextPageParam: (page) => (page.length === PAGE_SIZE ? page.at(-1)?.number : undefined),
+    // La devolución se confirma en unos segundos.
+    refetchInterval: ({ state }) =>
+      state.data?.pages.flat().some(({ devolucion }) => devolucion?.status === 'PENDIENTE')
+        ? 3000
+        : false,
   });
   const items = ventas.data?.pages.flat() ?? [];
 

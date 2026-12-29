@@ -17,6 +17,7 @@ import { PreparedSaleSchema } from '../ventas/prepared-sale';
 import { TurnosService } from '../ventas/turnos.service';
 import { SALE_TRANSACTION, VentasService } from '../ventas/ventas.service';
 import { CuentasService } from './cuentas.service';
+import { DevolucionesService } from './devoluciones.service';
 import type { MpApi, MpOrder } from './mercado-pago/mp-api';
 import { describeMpError, MpError } from './mercado-pago/mp-error';
 
@@ -47,6 +48,7 @@ export class CobrosQrService {
     private readonly turnos: TurnosService,
     private readonly ventas: VentasService,
     private readonly emision: EmisionService,
+    private readonly devoluciones: DevolucionesService,
   ) {}
 
   /** Con un `requestId` repetido devuelve el cobro que ya se había empezado. */
@@ -195,12 +197,16 @@ export class CobrosQrService {
   /** Aviso del webhook. El comercio sale del cobro guardado, no del mensaje. */
   async syncOrder(orderId: string): Promise<void> {
     const comercioIds = await this.jobs.findComercioIds({
-      cobrosQr: { some: { orderId, status: 'PENDIENTE' } },
+      cobrosQr: {
+        some: { orderId, OR: [{ status: 'PENDIENTE' }, { refundStatus: 'PENDIENTE' }] },
+      },
     });
     for (const comercioId of comercioIds) {
       await this.context.run(comercioId, async () => {
         const row = await this.tenant.db.cobroQr.findFirst({ where: { orderId } });
-        if (row) await this.sync(row);
+        if (row?.status === 'PENDIENTE') await this.sync(row);
+        // Mercado Pago tarda unos segundos en procesar la devolución, y avisa al terminar.
+        else if (row) await this.devoluciones.run(row.id);
       });
     }
   }

@@ -348,6 +348,16 @@ describe('Cuenta de Mercado Pago, devoluciones y pagos para resolver (e2e)', () 
       expect((await voidVenta(venta.id, cajero)).devolucion?.status).toBe('HECHA');
     });
 
+    it('el aviso de Mercado Pago confirma la devolución que estaba en proceso', async () => {
+      const venta = await pay();
+      mp.fail('refund', 'LOST_ANSWER');
+      expect((await voidVenta(venta.id)).devolucion?.status).toBe('PENDIENTE');
+      await notify();
+      expect(await list()).toEqual([]);
+      expect(await prisma.cobroQr.findFirstOrThrow()).toMatchObject({ refundStatus: 'HECHA' });
+      expect(mp.count('refund')).toBe(1);
+    });
+
     it.each(['NO_ANSWER', 'LOST_ANSWER'] as const)(
       'si la respuesta se pierde (%s), la devolución se retoma sola y una sola vez',
       async (fault) => {

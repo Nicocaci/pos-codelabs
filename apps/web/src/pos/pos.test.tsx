@@ -687,6 +687,23 @@ describe('Caja', () => {
     );
   });
 
+  it('una devolución en proceso se actualiza sola', async () => {
+    const voided = { at: venta.createdAt, userName: 'Ana', reason: 'Error' };
+    let refund: 'PENDIENTE' | 'HECHA' = 'PENDIENTE';
+    mockApi({
+      ...base,
+      'GET /ventas': () =>
+        json([toSummary({ ...venta, voided, devolucion: { status: refund, error: null } })]),
+    });
+    renderApp('/pos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ventas' }));
+    await screen.findByText(/Se confirma sola/);
+    refund = 'HECHA';
+    expect(
+      await screen.findByText(/El pago con QR se devolvió/, {}, { timeout: 4500 }),
+    ).toBeInTheDocument();
+  });
+
   it('el cajero no ve el botón de anular; el encargado sí', async () => {
     const summary = toSummary(venta);
     const open = async (role: SessionInfo['user']['role']) => {
