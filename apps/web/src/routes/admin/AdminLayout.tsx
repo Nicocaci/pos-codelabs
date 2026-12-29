@@ -51,6 +51,9 @@ export function AdminLayout() {
         <NavLink to="/admin/sucursales" className={tabStyles}>
           Sucursales
         </NavLink>
+        <NavLink to="/admin/reportes" className={tabStyles}>
+          Reportes
+        </NavLink>
         <NavLink to="/admin/cierres" className={tabStyles}>
           Cierres
         </NavLink>

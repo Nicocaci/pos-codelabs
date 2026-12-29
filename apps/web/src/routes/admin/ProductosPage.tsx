@@ -4,7 +4,8 @@ import { formatARS, formatQuantity, ProductoPageSchema } from '@codelabs-pos/sha
 import { Link } from 'react-router';
 import { useSession } from '../../auth/session';
 import { GroupSelect } from '../../components/GroupSelect';
-import { Button, ErrorText, Field, SelectField } from '../../components/ui';
+import { Pager } from '../../components/Pager';
+import { ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson } from '../../lib/api';
 import { useProveedores, useRubros } from '../../lib/catalogo';
 
@@ -36,7 +37,6 @@ export function ProductosPage() {
     placeholderData: keepPreviousData,
   });
   const { items, total, pageSize } = productos.data ?? { items: [], total: 0, pageSize: 1 };
-  const pages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
     <section className="space-y-4">
@@ -129,27 +129,12 @@ export function ProductosPage() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between gap-4">
-            <p className="text-sm text-bata/70">
-              {total} {total === 1 ? 'producto' : 'productos'} · Página {filters.page} de {pages}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                disabled={filters.page <= 1}
-                onClick={() => filter({ page: filters.page - 1 })}
-              >
-                Anterior
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={filters.page >= pages}
-                onClick={() => filter({ page: filters.page + 1 })}
-              >
-                Siguiente
-              </Button>
-            </div>
-          </div>
+          <Pager
+            page={filters.page}
+            pageSize={pageSize}
+            total={total}
+            onChange={(page) => filter({ page })}
+          />
         </>
       )}
     </section>

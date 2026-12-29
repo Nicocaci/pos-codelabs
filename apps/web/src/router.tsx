@@ -14,6 +14,7 @@ import { ImportarPage } from './routes/admin/ImportarPage';
 import { AutorizarMercadoPagoPage, MercadoPagoPage } from './routes/admin/MercadoPagoPage';
 import { ProductoPage } from './routes/admin/ProductoPage';
 import { ProductosPage } from './routes/admin/ProductosPage';
+import { ReportesPage } from './routes/admin/ReportesPage';
 import { SucursalesPage } from './routes/admin/SucursalesPage';
 import { HealthPage } from './routes/HealthPage';
 import { LoginPage } from './routes/LoginPage';
@@ -39,6 +40,7 @@ export const routes: RouteObject[] = [
           { path: 'rubros', element: <RubrosPage /> },
           { path: 'proveedores', element: <ProveedoresPage /> },
           { path: 'empleados', element: <EmpleadosPage /> },
+          { path: 'reportes', element: <ReportesPage /> },
           { path: 'cierres', element: <CierresPage /> },
           { path: 'cierres/:id', element: <CierrePage /> },
           { path: 'facturacion', element: <FacturasPage /> },
