@@ -16,11 +16,13 @@ El MVP es la versión mínima que un comercio puede usar todos los días: cargar
 - [x] 4. **Caja**: arqueo detallado, ingresos y retiros de efectivo (la apertura y el cierre mínimos están en el 3)
 - [x] 5. **Facturación ARCA**: factura B y C, nota de crédito. Primero en homologación
 - [x] 6. **Mercado Pago**: QR dinámico con confirmación automática por webhook, conexión por OAuth, alta de sucursales y cajas, devoluciones y pagos para resolver. Probado con cuentas de prueba
-- [ ] 7. **Reportes básicos**: ventas por día, producto, medio de pago y cajero
+- [x] 7. **Reportes básicos**: ventas por día, producto, medio de pago y cajero, estado de las facturas y stock negativo
 
 ### Fuera del MVP (no construir todavía)
 
 Venta por peso con balanza, modo sin internet, multi-sucursal con transferencias de stock, bot para el dueño, cobro automático de suscripciones, mesas y comandas para cafeterías, app nativa Android y agente local de impresión ESC/POS.
+
+**Primeras mejoras después del MVP**: mostrar la ganancia en los reportes (cada venta ya guarda el costo cargado en ese momento; falta decidir qué mostrar con los productos sin costo) y exportar los reportes a Excel.
 
 Dejá el diseño preparado para que se puedan sumar sin reescribir. Por ejemplo, la cantidad de cada ítem admite decimales para la futura venta por peso, y toda tabla tiene `sucursalId` cuando corresponde.
 
@@ -125,6 +127,16 @@ packages/
 - **Sucursales y cajas**: el dueño carga la dirección real de cada sucursal. Mercado Pago exige coordenadas y una ciudad de su lista. Las cajas nuevas se crean solas.
 - **Devolución**: anular una venta con QR confirmado devuelve el pago completo, solo dueño o encargado. El pedido se guarda con la anulación y se reintenta solo; si Mercado Pago lo rechaza, queda para resolver.
 
+## Reportes (decisiones)
+
+- **Día de una venta**: el día en que se cobró, no el del cierre. Un turno que pasa la medianoche no coincide con el reporte de ese día, y la pantalla lo aclara.
+- **Anuladas**: no suman en ningún total. Se cuentan aparte, a nombre de quien hizo la venta.
+- **Descuentos**: cada producto lleva los suyos; los hechos sobre toda la venta van en una línea aparte, así la suma coincide con el total.
+- **Productos**: se agrupan por producto y con el nombre actual, aunque se haya renombrado.
+- **Facturas**: se cuenta el estado de la factura de cada venta vigente. Las de homologación se distinguen como de prueba.
+- **Acceso**: dueño y encargado (con sucursal asignada, solo la suya). El cajero no, porque le revelaría el arqueo.
+- **Período**: hasta un año. Los índices `*_reporte_idx` tienen todas las columnas que usan las consultas: si una pasa a leer otra columna, hay que sumarla al índice.
+
 ## Impresión de tickets (MVP)
 
 - Ticket en HTML/CSS para papel de 58 mm y 80 mm (configurable por comercio), impreso con `window.print()`.
@@ -199,7 +211,7 @@ Por paquete: `pnpm --filter @codelabs-pos/api <script>` (también `test:unit`, `
 - Los módulos de negocio usan `TenantPrismaService.db`, que filtra por el comercio de la sesión. `PrismaService` no filtra: solo se usa en auth, health y comandos internos (lo controla ESLint).
 - Ese cliente rechaza SQL directo y escrituras anidadas (`connect`, `create` dentro de otra entidad): cada escritura va por separado, dentro de `db.$transaction` si hace falta.
 - Las tareas en segundo plano (sin sesión) usan `TenantJobsService` para saber qué comercios tienen trabajo y `TenantContext.run` para entrar en cada uno.
-- Para escrituras masivas existe `TenantPrismaService.rawSql`, que no filtra solo: cada tabla de la consulta tiene que llevar el `comercioId` que recibe.
+- Para escrituras masivas y reportes existe `TenantPrismaService.rawSql`, que no filtra solo: cada tabla de la consulta tiene que llevar el `comercioId` que recibe.
 - Los productos se escriben siempre con `CatalogWriter.write` (bloquea el catálogo del comercio y sube `catalogVersion`, que invalida las vistas previas) y el stock con `StockService.change` (deja el movimiento). Las ventas también lo usan.
 - Toda tabla de negocio lleva `comercioId`, `@@unique([comercioId, id])` y relaciones por `(comercioId, xId)`.
 - Toda ruta declara su acceso con `@Roles(...)` (sesión con contraseña), `@AnySession()` (también con PIN) o `@Public()`. Sin decorador, se rechaza.
