@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { subtractCents, sumCents, type Cents } from '../money.js';
-import { IdSchema } from './common.js';
+import { DaySchema, IdSchema } from './common.js';
 import { CashSchema, MedioPagoSchema, ReasonSchema, VentaSummarySchema } from './ventas.js';
 
 /** Billetes que se cuentan de a uno, en pesos. Los más chicos van junto con las monedas. */
@@ -121,8 +121,6 @@ export const TurnoSummarySchema = z.object({
 export type TurnoSummary = z.infer<typeof TurnoSummarySchema>;
 
 // Historial de cierres
-
-const DaySchema = z.iso.date('La fecha no es válida');
 
 export const CierreQuerySchema = z.object({
   /** Días de cierre en hora de Argentina, ambos incluidos. */

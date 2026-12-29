@@ -28,3 +28,14 @@ export type Rol = z.infer<typeof RolSchema>;
 
 export const hasTwoDecimals = (value: number) =>
   Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
+
+/**
+ * Día ("2026-12-18"). Los años fuera de rango no se pueden convertir a un instante. Con
+ * `abort`, un período no se controla si alguna de sus fechas no es válida.
+ */
+export const DaySchema = z.iso
+  .date({ error: 'La fecha no es válida', abort: true })
+  .refine((day) => day >= '2000-01-01' && day < '2100-01-01', {
+    error: 'La fecha no es válida',
+    abort: true,
+  });

@@ -186,6 +186,12 @@ export function quantityToMilli(quantity: string | number): bigint {
     : parseScaled(quantity, QUANTITY_DECIMALS, 'decimal', 'La cantidad');
 }
 
+/** Promedio redondeado al centavo, o null si no hay nada para promediar. */
+export function averageCents(total: Cents, count: number): Cents | null {
+  assertCents(total);
+  return count === 0 ? null : toSafeCents(divRound(BigInt(total), BigInt(count)));
+}
+
 /** Precio unitario × cantidad (hasta 3 decimales), redondeado al centavo. */
 export function multiplyCents(unitCents: Cents, quantity: string | number): Cents {
   assertCents(unitCents, 'El precio unitario');

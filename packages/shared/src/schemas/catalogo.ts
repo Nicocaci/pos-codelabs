@@ -134,7 +134,7 @@ export const UpdateProductoSchema = z
   .partial();
 export type UpdateProducto = z.infer<typeof UpdateProductoSchema>;
 
-const SearchSchema = z.string().trim().max(120, 'La búsqueda es demasiado larga');
+export const SearchSchema = z.string().trim().max(120, 'La búsqueda es demasiado larga');
 
 export const ProductoQuerySchema = z.object({
   q: SearchSchema.default(''),

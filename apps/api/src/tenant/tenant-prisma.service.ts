@@ -42,8 +42,8 @@ export class TenantPrismaService {
   }
 
   /**
-   * SQL directo para escrituras masivas que Prisma haría fila por fila. No pasa por el
-   * filtro automático: `build` tiene que usar el `comercioId` que recibe en cada tabla.
+   * SQL directo para lo que Prisma no resuelve bien: escrituras masivas y reportes. No pasa por
+   * el filtro automático: `build` tiene que usar el `comercioId` que recibe en cada tabla.
    */
   rawSql<T>(tx: TenantTx, build: (comercioId: string) => Prisma.Sql): Promise<T[]> {
     const sql = build(this.context.getComercioId());

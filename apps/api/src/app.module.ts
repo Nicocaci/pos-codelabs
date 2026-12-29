@@ -7,6 +7,7 @@ import { FacturacionModule } from './facturacion/facturacion.module';
 import { HealthModule } from './health/health.module';
 import { PagosModule } from './pagos/pagos.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ReportesModule } from './reportes/reportes.module';
 import { TenantModule } from './tenant/tenant.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { VentasModule } from './ventas/ventas.module';
@@ -23,6 +24,7 @@ import { VentasModule } from './ventas/ventas.module';
     VentasModule,
     FacturacionModule,
     PagosModule,
+    ReportesModule,
     HealthModule,
   ],
 })

@@ -15,6 +15,7 @@ import {
   type UpdateProducto,
 } from '@codelabs-pos/shared';
 import type { ActiveSession } from '../auth/sessions.service';
+import { escapeLike } from '../common/like';
 import type { Prisma } from '../generated/prisma/client';
 import { TenantPrismaService, type TenantTx } from '../tenant/tenant-prisma.service';
 import { CatalogWriter } from './catalog-writer';
@@ -53,11 +54,6 @@ function toProducto(row: ProductoRow): Producto {
     ivaRate: row.ivaRate,
     isActive: row.isActive,
   };
-}
-
-/** Prisma no escapa los comodines de LIKE: sin esto, buscar "%" trae todo. */
-function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, '\\$&');
 }
 
 /** Cada palabra tiene que aparecer en el nombre, o el texto ser el comienzo de un código. */

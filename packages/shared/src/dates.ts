@@ -25,3 +25,17 @@ export function startOfDay(day: string, addDays = 0): Date {
   const name = offsetFormat.formatToParts(noon).find(({ type }) => type === 'timeZoneName');
   return new Date(`${noon.toISOString().slice(0, 10)}T00:00:00${name?.value.slice(3) || '+00:00'}`);
 }
+
+/** Corre un día del calendario: addDays("2026-12-31", 1) → "2027-01-01". */
+export function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Todos los días entre dos fechas, ambas incluidas. */
+export function daysBetween(from: string, to: string): string[] {
+  const days: string[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
+  return days;
+}
