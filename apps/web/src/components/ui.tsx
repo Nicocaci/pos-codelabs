@@ -1,28 +1,18 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { Link } from 'react-router';
+import { buttonSize, buttonVariants, linkButtonStyles, type LinkVariant } from '../lib/styles';
 import { Icon } from './icons';
-
-const buttonStyles = {
-  primary: 'bg-reactivo font-bold text-tinta enabled:hover:brightness-110',
-  secondary: 'border border-probeta font-semibold text-bata enabled:hover:bg-panel-alto',
-  warning: 'border border-alerta-borde font-semibold text-alerta enabled:hover:bg-alerta-fondo',
-};
-const linkStyles = {
-  primary: 'bg-reactivo font-bold text-tinta hover:brightness-110',
-  secondary: 'border border-probeta font-semibold text-bata hover:bg-panel-alto',
-};
-const controlSize = 'min-h-(--alto-control) rounded-control px-4.5 transition';
 
 export function Button({
   variant = 'primary',
   className = '',
   type = 'button',
   ...props
-}: ComponentProps<'button'> & { variant?: keyof typeof buttonStyles }) {
+}: ComponentProps<'button'> & { variant?: keyof typeof buttonVariants }) {
   return (
     <button
       type={type}
-      className={`${controlSize} disabled:opacity-60 ${buttonStyles[variant]} ${className}`}
+      className={`${buttonSize} disabled:opacity-60 ${buttonVariants[variant]} ${className}`}
       {...props}
     />
   );
@@ -30,16 +20,11 @@ export function Button({
 
 /** Enlace con aspecto de botón. */
 export function LinkButton({
-  variant = 'primary',
+  variant,
   className = '',
   ...props
-}: ComponentProps<typeof Link> & { variant?: keyof typeof linkStyles; className?: string }) {
-  return (
-    <Link
-      className={`inline-flex items-center justify-center gap-2.5 ${controlSize} ${linkStyles[variant]} ${className}`}
-      {...props}
-    />
-  );
+}: ComponentProps<typeof Link> & { variant?: LinkVariant; className?: string }) {
+  return <Link className={`${linkButtonStyles(variant)} ${className}`} {...props} />;
 }
 
 const controlStyles = (background = 'bg-tinta') =>
@@ -114,5 +99,35 @@ export function ErrorText({ error }: { error: Error | null }) {
     <p role="alert" className="text-sm text-alerta">
       {error.message}
     </p>
+  );
+}
+
+const badgeStyles = {
+  success: 'bg-exito text-exito-texto',
+  neutral: 'bg-neutro text-bata-media',
+  warning: 'bg-alerta-fondo text-alerta',
+};
+
+/** Estado corto de una fila: "Abierta", "Desactivado", "Rechazado". */
+export function Badge({ tone, children }: { tone: keyof typeof badgeStyles; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-block rounded-full px-3 py-1 text-sm font-semibold whitespace-nowrap ${badgeStyles[tone]}`}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Aviso dentro de una pantalla. Con `isAlert` se anuncia apenas aparece. */
+export function Warning({ isAlert = false, children }: { isAlert?: boolean; children: ReactNode }) {
+  return (
+    <div
+      role={isAlert ? 'alert' : undefined}
+      className="flex gap-3 rounded-xl bg-aviso px-4 py-3 text-aviso-texto"
+    >
+      <Icon name="aviso" className="mt-0.5 size-5 text-alerta" />
+      <div className="min-w-0 flex-1 space-y-1">{children}</div>
+    </div>
   );
 }

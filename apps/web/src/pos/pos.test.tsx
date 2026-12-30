@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type {
   CashMovement,
   CierreDetail,
@@ -664,7 +664,8 @@ describe('Caja', () => {
     renderApp('/admin/cierres');
     await screen.findByText('No hay cierres para mostrar.');
     type('Desde', '2026-12-18');
-    fireEvent.click(await screen.findByRole('link', { name: /Centro · Caja 1.*Faltan \$ 50,00/ }));
+    const row = await screen.findByRole('row', { name: /Centro · Caja 1.*Faltan \$ 50,00/ });
+    fireEvent.click(within(row).getByRole('link', { name: 'Centro · Caja 1' }));
     expect(await screen.findByText(/· Pago a proveedor/)).toBeInTheDocument();
     expect(screen.getByText('2 x $ 1.000,00 · Monedas y chicos $ 300,00')).toBeInTheDocument();
     const print = screen.getByRole('button', { name: 'Imprimir cierre' });

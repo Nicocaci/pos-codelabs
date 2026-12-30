@@ -1,11 +1,20 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { ProveedorSchema, RubroSchema, type Proveedor, type Rubro } from '@codelabs-pos/shared';
+import { Block, Pending } from '../../components/Block';
+import {
+  ListActions,
+  ListCell,
+  ListFormRow,
+  ListName,
+  ListRow,
+  ListTable,
+} from '../../components/ListTable';
 import { PageHeader } from '../../components/PageHeader';
-import { Button, Card, ErrorText, Field } from '../../components/ui';
+import { Badge, Button, ErrorText, Field } from '../../components/ui';
 import { sendJson } from '../../lib/api';
 import { useProveedores, useRubros } from '../../lib/catalogo';
-import { readForm } from '../../lib/forms';
+import { countText, readForm } from '../../lib/forms';
 
 type Kind = 'rubros' | 'proveedores';
 type Item = Rubro & Partial<Pick<Proveedor, 'phone' | 'notes'>>;
@@ -39,7 +48,7 @@ function ItemForm({ kind, item, onDone }: { kind: Kind; item?: Item; onDone: () 
         });
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field
           label="Nombre"
           name="name"
@@ -102,45 +111,64 @@ function ClasificacionPage({
   const [editing, setEditing] = useState<string | null>(null);
   const close = () => setEditing(null);
 
+  const columns = [
+    { label: 'Nombre' },
+    ...(kind === 'proveedores' ? [{ label: 'Teléfono' }, { label: 'Notas' }] : []),
+    { label: 'Acciones', isActions: true },
+  ];
+  const items = query.data ?? [];
+
   return (
-    <section className="space-y-4">
-      <PageHeader title={title}>
-        <Button onClick={() => setEditing('new')}>Nuevo {singular}</Button>
+    <section className="space-y-5">
+      <PageHeader
+        title={title}
+        detail={countText(query.data, [singular, kind], ['desactivado', 'desactivados'])}
+      >
+        <Button
+          variant={editing === null ? 'primary' : 'secondary'}
+          onClick={() => setEditing('new')}
+        >
+          Nuevo {singular}
+        </Button>
       </PageHeader>
       {editing === 'new' && (
-        <Card>
+        <Block title={`Nuevo ${singular}`}>
           <ItemForm kind={kind} onDone={close} />
-        </Card>
+        </Block>
       )}
-      {query.isPending && <p>Cargando…</p>}
-      <ErrorText error={query.error} />
+      {!query.data && <Pending error={query.error} />}
       {query.data?.length === 0 && editing !== 'new' && (
-        <p className="text-bata/70">Todavía no cargaste ningún {singular}.</p>
+        <p className="text-bata-suave">Todavía no cargaste ningún {singular}.</p>
       )}
-      {query.data?.map((item) => (
-        <Card key={item.id}>
-          {editing === item.id ? (
-            <ItemForm kind={kind} item={item} onDone={close} />
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="font-semibold">
-                  {item.name}
-                  {!item.isActive && <span className="text-alerta"> · Desactivado</span>}
-                </p>
-                {(item.phone || item.notes) && (
-                  <p className="text-sm text-bata/70">
-                    {[item.phone, item.notes].filter(Boolean).join(' · ')}
-                  </p>
+      {items.length > 0 && (
+        <ListTable label={title} columns={columns}>
+          {items.map((item) =>
+            editing === item.id ? (
+              <ListFormRow key={item.id}>
+                <ItemForm kind={kind} item={item} onDone={close} />
+              </ListFormRow>
+            ) : (
+              <ListRow key={item.id}>
+                <ListName>
+                  <span className="mr-3">{item.name}</span>
+                  {!item.isActive && <Badge tone="warning">Desactivado</Badge>}
+                </ListName>
+                {kind === 'proveedores' && (
+                  <>
+                    <ListCell label="Teléfono">{item.phone ?? '—'}</ListCell>
+                    <ListCell label="Notas">{item.notes ?? '—'}</ListCell>
+                  </>
                 )}
-              </div>
-              <Button variant="secondary" onClick={() => setEditing(item.id)}>
-                Editar
-              </Button>
-            </div>
+                <ListActions>
+                  <Button variant="secondary" onClick={() => setEditing(item.id)}>
+                    Editar
+                  </Button>
+                </ListActions>
+              </ListRow>
+            ),
           )}
-        </Card>
-      ))}
+        </ListTable>
+      )}
     </section>
   );
 }

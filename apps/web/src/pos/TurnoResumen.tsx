@@ -4,7 +4,9 @@ import { differenceText } from './turno-text';
 
 export function Difference({ counted, expected }: { counted: number; expected: number }) {
   return (
-    <span className={`font-bold ${counted === expected ? 'text-reactivo' : 'text-alerta'}`}>
+    <span
+      className={`font-bold whitespace-nowrap ${counted === expected ? 'text-reactivo' : 'text-alerta'}`}
+    >
       {differenceText(counted, expected)}
     </span>
   );
@@ -22,7 +24,7 @@ function Line({ label, cents, strong }: { label: string; cents: number; strong?:
 export function TurnoResumen({ turno }: { turno: TurnoSummary }) {
   return (
     <div className="space-y-3">
-      <p className="text-sm text-bata/70">
+      <p className="text-sm text-bata-suave">
         Abrió {turno.openedByName}, {formatDate(turno.openedAt)}.{' '}
         {turno.closedAt && `Cerró ${turno.closedByName}, ${formatDate(turno.closedAt)}.`}
       </p>
@@ -31,7 +33,7 @@ export function TurnoResumen({ turno }: { turno: TurnoSummary }) {
         {turno.voidedCount > 0 &&
           ` · ${turno.voidedCount} ${turno.voidedCount === 1 ? 'anulada' : 'anuladas'}`}
       </p>
-      <dl className="divide-y divide-probeta/60">
+      <dl className="divide-y divide-linea">
         {turno.totals.map(({ method, amountCents }) => (
           <Line key={method} label={`Ventas: ${MEDIO_PAGO_NAMES[method]}`} cents={amountCents} />
         ))}

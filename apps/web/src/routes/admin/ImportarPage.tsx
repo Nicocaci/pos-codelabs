@@ -1,11 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import { ImportResultSchema, type ImportResult } from '@codelabs-pos/shared';
 import { useSession } from '../../auth/session';
+import { Block } from '../../components/Block';
 import { PriceTable } from '../../components/PriceTable';
 import { PageHeader } from '../../components/PageHeader';
-import { Button, Card, ErrorText } from '../../components/ui';
+import { Button, ErrorText } from '../../components/ui';
 import { sendJson } from '../../lib/api';
 import { useRefreshCatalog } from '../../lib/catalogo';
+import { linkButtonStyles } from '../../lib/styles';
 import { readSheetFile, type ParsedSheet } from '../../lib/sheet';
 
 const ACTION_NAMES: Record<ImportResult['items'][number]['action'], string> = {
@@ -31,7 +33,7 @@ function Preview({ result, ignored }: { result: ImportResult; ignored: string[] 
       <dl className="flex flex-wrap gap-x-8 gap-y-2">
         {counts.map(([label, count]) => (
           <div key={label}>
-            <dt className="text-sm text-bata/70">{label}</dt>
+            <dt className="text-sm text-bata-suave">{label}</dt>
             <dd className="font-mono text-2xl">{count}</dd>
           </div>
         ))}
@@ -40,7 +42,7 @@ function Preview({ result, ignored }: { result: ImportResult; ignored: string[] 
         ([label, names]) =>
           names.length > 0 && (
             <p key={label} className="text-sm">
-              <span className="text-bata/70">{label}:</span> {names.join(', ')}
+              <span className="text-bata-suave">{label}:</span> {names.join(', ')}
             </p>
           ),
       )}
@@ -97,91 +99,80 @@ export function ImportarPage() {
   const changes = data ? data.result.created + data.result.updated : 0;
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-6">
       <PageHeader title="Importar desde Excel" />
-      <Card>
-        <div className="space-y-4">
-          <p className="text-bata/80">
-            Si el código ya existe, se actualiza el producto; si no, se crea. Las celdas vacías no
-            cambian nada. El stock se carga en <strong>{sucursal.name}</strong>.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <a
-              href="/plantilla-productos.xlsx"
-              download
-              className="flex min-h-12 items-center rounded-xl bg-probeta px-5 font-semibold"
-            >
-              Descargar plantilla
-            </a>
-            <label className="flex min-h-12 cursor-pointer items-center rounded-xl bg-reactivo px-5 font-semibold text-tinta focus-within:ring-2 focus-within:ring-bata">
-              Elegir Excel
-              <input
-                type="file"
-                accept=".xlsx"
-                className="sr-only"
-                disabled={preview.isPending || apply.isPending}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  // Permite volver a elegir el mismo archivo ya corregido.
-                  event.target.value = '';
-                  if (!file) return;
-                  apply.reset();
-                  preview.mutate(file);
-                }}
-              />
-            </label>
-          </div>
-          {preview.isPending && <p>Leyendo {preview.variables.name}…</p>}
-          <ErrorText error={preview.error} />
-          {apply.data && (
-            <p role="status" className="text-reactivo">
-              Listo: {apply.data.created} nuevos y {apply.data.updated} actualizados.
-            </p>
-          )}
+      <Block title="Elegí el archivo">
+        <p className="text-bata-media">
+          Si el código ya existe, se actualiza el producto; si no, se crea. Las celdas vacías no
+          cambian nada. El stock se carga en <strong>{sucursal.name}</strong>.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <a href="/plantilla-productos.xlsx" download className={linkButtonStyles('secondary')}>
+            Descargar plantilla
+          </a>
+          <label
+            className={`cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-reactivo ${linkButtonStyles(data ? 'secondary' : 'primary')}`}
+          >
+            Elegir Excel
+            <input
+              type="file"
+              accept=".xlsx"
+              className="sr-only"
+              disabled={preview.isPending || apply.isPending}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                // Permite volver a elegir el mismo archivo ya corregido.
+                event.target.value = '';
+                if (!file) return;
+                apply.reset();
+                preview.mutate(file);
+              }}
+            />
+          </label>
         </div>
-      </Card>
+        {preview.isPending && <p className="text-bata-suave">Leyendo {preview.variables.name}…</p>}
+        <ErrorText error={preview.error} />
+        {apply.data && (
+          <p role="status" className="text-reactivo">
+            Listo: {apply.data.created} nuevos y {apply.data.updated} actualizados.
+          </p>
+        )}
+      </Block>
       {data && (
-        <Card>
-          <div className="space-y-4">
-            <h3 className="text-lg font-bold">{preview.variables?.name}</h3>
-            <Preview result={data.result} ignored={data.sheet.ignored} />
-            <ErrorText error={apply.error} />
-            <div className="flex flex-wrap gap-2">
-              {apply.error ? (
-                <Button
-                  onClick={() => {
-                    apply.reset();
-                    if (preview.variables) preview.mutate(preview.variables);
-                  }}
-                >
-                  Revisar de nuevo
-                </Button>
-              ) : (
-                data.result.errors.length === 0 &&
-                changes > 0 && (
-                  <Button
-                    disabled={apply.isPending}
-                    onClick={() =>
-                      apply.mutate({
-                        rows: data.sheet.rows,
-                        catalogVersion: data.result.catalogVersion,
-                      })
-                    }
-                  >
-                    {apply.isPending ? 'Guardando…' : `Guardar ${changes} productos`}
-                  </Button>
-                )
-              )}
+        <Block title={preview.variables?.name ?? 'Vista previa'}>
+          <Preview result={data.result} ignored={data.sheet.ignored} />
+          <ErrorText error={apply.error} />
+          <div className="flex flex-wrap gap-2">
+            {apply.error ? (
               <Button
-                variant="secondary"
-                disabled={apply.isPending}
-                onClick={() => preview.reset()}
+                onClick={() => {
+                  apply.reset();
+                  if (preview.variables) preview.mutate(preview.variables);
+                }}
               >
-                Cancelar
+                Revisar de nuevo
               </Button>
-            </div>
+            ) : (
+              data.result.errors.length === 0 &&
+              changes > 0 && (
+                <Button
+                  disabled={apply.isPending}
+                  onClick={() =>
+                    apply.mutate({
+                      rows: data.sheet.rows,
+                      catalogVersion: data.result.catalogVersion,
+                    })
+                  }
+                >
+                  {apply.isPending ? 'Guardando…' : `Guardar ${changes} productos`}
+                </Button>
+              )
+            )}
+            <Button variant="secondary" disabled={apply.isPending} onClick={() => preview.reset()}>
+              Cancelar
+            </Button>
           </div>
-        </Card>
+        </Block>
       )}
     </section>
   );

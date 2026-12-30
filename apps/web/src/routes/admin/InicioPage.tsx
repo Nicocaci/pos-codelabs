@@ -17,7 +17,7 @@ import { Block, NARROW, Pending, WIDE } from '../../components/Block';
 import { Icon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
 import { FacturadasStat, Stat, Totals } from '../../components/Totals';
-import { ErrorText, LinkButton } from '../../components/ui';
+import { Badge, ErrorText, LinkButton } from '../../components/ui';
 import { getJson } from '../../lib/api';
 import { longDay, relativeMoment, shortDay } from '../../lib/dates';
 import { useResumenFacturas } from '../../lib/facturacion';
@@ -326,11 +326,9 @@ function Cajas({ sucursalId, today }: { sucursalId: string; today: string }) {
             </p>
             <p className="text-sm text-bata-suave">{detailOf(caja)}</p>
           </div>
-          <span
-            className={`rounded-full px-3 py-1 text-sm font-semibold ${caja.isOpen ? 'bg-exito text-exito-texto' : 'bg-neutro text-bata-media'}`}
-          >
+          <Badge tone={caja.isOpen ? 'success' : 'neutral'}>
             {caja.isOpen ? 'Abierta' : 'Cerrada'}
-          </span>
+          </Badge>
         </li>
       ))}
     </ul>

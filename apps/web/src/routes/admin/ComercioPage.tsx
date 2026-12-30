@@ -2,10 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate } from 'react-router';
 import { ComercioSchema } from '@codelabs-pos/shared';
 import { useSession, useSessionContext } from '../../auth/session';
+import { Block, NARROW, Pending, WIDE } from '../../components/Block';
 import { PageHeader } from '../../components/PageHeader';
-import { Button, Card, ErrorText, Field, SelectField } from '../../components/ui';
+import { Button, ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson, sendJson } from '../../lib/api';
 import { readForm } from '../../lib/forms';
+
+const FORM_ID = 'comercio';
 
 export function ComercioPage() {
   const session = useSession();
@@ -26,16 +29,25 @@ export function ComercioPage() {
     },
   });
   if (!isOwner) return <Navigate to="/admin" replace />;
-  if (!comercio.data) {
-    return comercio.error ? <ErrorText error={comercio.error} /> : <p>Cargando…</p>;
-  }
 
   return (
-    <section className="space-y-4">
-      <PageHeader title="Comercio" />
-      <Card>
+    <div className="space-y-5">
+      <PageHeader title="Comercio">
+        {mutation.isSuccess && (
+          <p role="status" className="text-reactivo">
+            Guardado
+          </p>
+        )}
+        <Button type="submit" form={FORM_ID} disabled={!comercio.data || mutation.isPending}>
+          Guardar cambios
+        </Button>
+      </PageHeader>
+      <ErrorText error={mutation.error} />
+      {comercio.data ? (
         <form
-          className="max-w-md space-y-4"
+          id={FORM_ID}
+          className="flex flex-wrap items-start gap-6"
+          onChange={() => mutation.isSuccess && mutation.reset()}
           onSubmit={(event) => {
             const field = readForm(event);
             mutation.mutate({
@@ -45,37 +57,38 @@ export function ComercioPage() {
             });
           }}
         >
-          <Field
-            label="Nombre del comercio"
-            name="name"
-            defaultValue={comercio.data.name}
-            maxLength={80}
-            required
-          />
-          <SelectField
-            label="Ancho del ticket"
-            name="ticketWidthMm"
-            defaultValue={comercio.data.ticketWidthMm}
-          >
-            <option value="80">80 mm</option>
-            <option value="58">58 mm</option>
-          </SelectField>
-          <Field
-            label="Descuento máximo de un cajero (%)"
-            name="cashierDiscountPercent"
-            inputMode="decimal"
-            autoComplete="off"
-            hint="Dueño y encargado no tienen tope. Con 0, los cajeros no pueden descontar."
-            defaultValue={String(comercio.data.cashierDiscountPercent).replace('.', ',')}
-            required
-          />
-          <ErrorText error={mutation.error} />
-          {mutation.isSuccess && <p role="status">Guardado.</p>}
-          <Button type="submit" disabled={mutation.isPending}>
-            Guardar
-          </Button>
+          <Block title="Datos del comercio" className={WIDE}>
+            <Field
+              label="Nombre del comercio"
+              name="name"
+              defaultValue={comercio.data.name}
+              maxLength={80}
+              required
+            />
+            <SelectField
+              label="Ancho del ticket"
+              name="ticketWidthMm"
+              defaultValue={comercio.data.ticketWidthMm}
+            >
+              <option value="80">80 mm</option>
+              <option value="58">58 mm</option>
+            </SelectField>
+          </Block>
+          <Block title="Descuentos" className={NARROW}>
+            <Field
+              label="Descuento máximo de un cajero (%)"
+              name="cashierDiscountPercent"
+              inputMode="decimal"
+              autoComplete="off"
+              hint="Dueño y encargado no tienen tope. Con 0, los cajeros no pueden descontar."
+              defaultValue={String(comercio.data.cashierDiscountPercent).replace('.', ',')}
+              required
+            />
+          </Block>
         </form>
-      </Card>
-    </section>
+      ) : (
+        <Pending error={comercio.error} />
+      )}
+    </div>
   );
 }

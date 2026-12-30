@@ -2,10 +2,19 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SucursalSchema, type Sucursal } from '@codelabs-pos/shared';
 import { useSession } from '../../auth/session';
+import { Block, Pending } from '../../components/Block';
+import {
+  ListActions,
+  ListCell,
+  ListFormRow,
+  ListName,
+  ListRow,
+  ListTable,
+} from '../../components/ListTable';
 import { PageHeader } from '../../components/PageHeader';
-import { Button, Card, ErrorText, Field } from '../../components/ui';
+import { Badge, Button, ErrorText, Field } from '../../components/ui';
 import { getJson, sendJson } from '../../lib/api';
-import { readForm } from '../../lib/forms';
+import { countText, readForm } from '../../lib/forms';
 
 function SucursalForm({ sucursal, onDone }: { sucursal?: Sucursal; onDone: () => void }) {
   const queryClient = useQueryClient();
@@ -32,7 +41,7 @@ function SucursalForm({ sucursal, onDone }: { sucursal?: Sucursal; onDone: () =>
         });
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Nombre" name="name" defaultValue={sucursal?.name} maxLength={80} required />
         <Field
           label="Dirección (opcional)"
@@ -81,42 +90,72 @@ export function SucursalesPage() {
   const close = () => setEditing(null);
 
   return (
-    <section className="space-y-4">
-      <PageHeader title="Sucursales">
-        {isOwner && <Button onClick={() => setEditing('new')}>Nueva sucursal</Button>}
+    <section className="space-y-5">
+      <PageHeader
+        title="Sucursales"
+        detail={countText(
+          sucursales.data,
+          ['sucursal', 'sucursales'],
+          ['desactivada', 'desactivadas'],
+        )}
+      >
+        {isOwner && (
+          <Button
+            variant={editing === null ? 'primary' : 'secondary'}
+            onClick={() => setEditing('new')}
+          >
+            Nueva sucursal
+          </Button>
+        )}
       </PageHeader>
       {editing === 'new' && (
-        <Card>
+        <Block title="Nueva sucursal">
           <SucursalForm onDone={close} />
-        </Card>
+        </Block>
       )}
-      {sucursales.isPending && <p>Cargando…</p>}
-      <ErrorText error={sucursales.error} />
-      {sucursales.data?.map((sucursal) => (
-        <Card key={sucursal.id}>
-          {editing === sucursal.id ? (
-            <SucursalForm sucursal={sucursal} onDone={close} />
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="font-semibold">
-                  {sucursal.name}
-                  {!sucursal.isActive && <span className="text-alerta"> · Desactivada</span>}
-                </p>
-                <p className="text-sm text-bata/70">
-                  {sucursal.address ?? 'Sin dirección'}
-                  {sucursal.salesPoint !== null && ` · Punto de venta ${sucursal.salesPoint}`}
-                </p>
-              </div>
-              {isOwner && (
-                <Button variant="secondary" onClick={() => setEditing(sucursal.id)}>
-                  Editar
-                </Button>
-              )}
-            </div>
+      {sucursales.data ? (
+        <ListTable
+          label="Sucursales"
+          columns={[
+            { label: 'Nombre' },
+            { label: 'Dirección' },
+            { label: 'Punto de venta' },
+            ...(isOwner ? [{ label: 'Acciones', isActions: true }] : []),
+          ]}
+        >
+          {sucursales.data.map((sucursal) =>
+            editing === sucursal.id ? (
+              <ListFormRow key={sucursal.id}>
+                <SucursalForm sucursal={sucursal} onDone={close} />
+              </ListFormRow>
+            ) : (
+              <ListRow key={sucursal.id}>
+                <ListName>
+                  <span className="mr-3">{sucursal.name}</span>
+                  {!sucursal.isActive && <Badge tone="warning">Desactivada</Badge>}
+                </ListName>
+                <ListCell label="Dirección">{sucursal.address ?? 'Sin dirección'}</ListCell>
+                <ListCell label="Punto de venta">
+                  {sucursal.salesPoint === null ? (
+                    '—'
+                  ) : (
+                    <span className="font-mono">{sucursal.salesPoint}</span>
+                  )}
+                </ListCell>
+                {isOwner && (
+                  <ListActions>
+                    <Button variant="secondary" onClick={() => setEditing(sucursal.id)}>
+                      Editar
+                    </Button>
+                  </ListActions>
+                )}
+              </ListRow>
+            ),
           )}
-        </Card>
-      ))}
+        </ListTable>
+      ) : (
+        <Pending error={sucursales.error} />
+      )}
     </section>
   );
 }

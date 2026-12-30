@@ -2,10 +2,19 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CajaSchema, SucursalSchema, type Caja } from '@codelabs-pos/shared';
 import { useSession } from '../../auth/session';
+import { Block, Pending } from '../../components/Block';
+import {
+  ListActions,
+  ListCell,
+  ListFormRow,
+  ListName,
+  ListRow,
+  ListTable,
+} from '../../components/ListTable';
 import { PageHeader } from '../../components/PageHeader';
-import { Button, Card, ErrorText, Field, SelectField } from '../../components/ui';
+import { Badge, Button, ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson, sendJson } from '../../lib/api';
-import { readForm } from '../../lib/forms';
+import { countText, readForm } from '../../lib/forms';
 
 function CajaForm({ caja, onDone }: { caja?: Caja; onDone: () => void }) {
   const { sucursal } = useSession();
@@ -89,40 +98,66 @@ export function CajasPage() {
   });
   const close = () => setEditing(null);
   return (
-    <section className="space-y-4">
-      <PageHeader title="Cajas">
-        {isOwner && <Button onClick={() => setEditing('new')}>Nueva caja</Button>}
+    <section className="space-y-5">
+      <PageHeader
+        title="Cajas"
+        detail={countText(cajas.data, ['caja', 'cajas'], ['desactivada', 'desactivadas'])}
+      >
+        {isOwner && (
+          <Button
+            variant={editing === null ? 'primary' : 'secondary'}
+            onClick={() => setEditing('new')}
+          >
+            Nueva caja
+          </Button>
+        )}
       </PageHeader>
       {editing === 'new' && (
-        <Card>
+        <Block title="Nueva caja">
           <CajaForm onDone={close} />
-        </Card>
+        </Block>
       )}
-      {cajas.isPending && <p>Cargando…</p>}
-      <ErrorText error={cajas.error} />
-      {cajas.data?.map((caja) => (
-        <Card key={caja.id}>
-          {editing === caja.id ? (
-            <CajaForm caja={caja} onDone={close} />
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="font-semibold">
-                  {caja.name}
-                  {!caja.isActive && <span className="text-alerta"> · Desactivada</span>}
-                  {caja.isOpen && <span className="text-reactivo"> · Abierta</span>}
-                </p>
-                <p className="text-sm text-bata/70">{caja.sucursal.name}</p>
-              </div>
-              {isOwner && (
-                <Button variant="secondary" onClick={() => setEditing(caja.id)}>
-                  Editar
-                </Button>
-              )}
-            </div>
+      {!cajas.data && <Pending error={cajas.error} />}
+      {cajas.data && cajas.data.length > 0 && (
+        <ListTable
+          label="Cajas"
+          columns={[
+            { label: 'Nombre' },
+            { label: 'Sucursal' },
+            { label: 'Estado' },
+            ...(isOwner ? [{ label: 'Acciones', isActions: true }] : []),
+          ]}
+        >
+          {cajas.data.map((caja) =>
+            editing === caja.id ? (
+              <ListFormRow key={caja.id}>
+                <CajaForm caja={caja} onDone={close} />
+              </ListFormRow>
+            ) : (
+              <ListRow key={caja.id}>
+                <ListName>{caja.name}</ListName>
+                <ListCell label="Sucursal">{caja.sucursal.name}</ListCell>
+                <ListCell label="Estado">
+                  {!caja.isActive ? (
+                    <Badge tone="warning">Desactivada</Badge>
+                  ) : caja.isOpen ? (
+                    <Badge tone="success">Abierta</Badge>
+                  ) : (
+                    <Badge tone="neutral">Cerrada</Badge>
+                  )}
+                </ListCell>
+                {isOwner && (
+                  <ListActions>
+                    <Button variant="secondary" onClick={() => setEditing(caja.id)}>
+                      Editar
+                    </Button>
+                  </ListActions>
+                )}
+              </ListRow>
+            ),
           )}
-        </Card>
-      ))}
+        </ListTable>
+      )}
     </section>
   );
 }

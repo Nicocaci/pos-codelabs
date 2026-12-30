@@ -6,7 +6,8 @@ import {
   PagoParaResolverSchema,
   type PagoParaResolver,
 } from '@codelabs-pos/shared';
-import { Button, Card, ErrorText, Field } from '../../components/ui';
+import { Block, Pending } from '../../components/Block';
+import { Button, ErrorText, Field } from '../../components/ui';
 import { sendJson } from '../../lib/api';
 import { formatDate, readForm } from '../../lib/forms';
 import { PARA_RESOLVER_KEY, usePagosParaResolver } from '../../lib/pagos';
@@ -33,14 +34,14 @@ function Pago({ pago }: { pago: PagoParaResolver }) {
   const canSave = pago.kind === 'PAGO_SIN_VENTA' && pago.refundStatus === null;
 
   return (
-    <Card>
+    <li className="py-4 first:pt-0 last:pb-0">
       <p className="font-semibold">
         <span className="font-mono">{formatARS(pago.amountCents)}</span>
         {pago.kind === 'PAGO_SIN_VENTA'
           ? ' · Se pagó y la venta no se guardó'
           : ` · Falta devolver la venta N.º ${pago.ventaNumber}`}
       </p>
-      <p className="text-sm text-bata/70">
+      <p className="text-sm text-bata-suave">
         {formatDate(pago.createdAt)} · {pago.sucursalName} · {pago.cajaName} · {pago.userName}
       </p>
       <p className="mt-2 text-sm">
@@ -58,6 +59,7 @@ function Pago({ pago }: { pago: PagoParaResolver }) {
             <div className="mt-4 flex flex-wrap gap-2">
               {canSave && (
                 <Button
+                  variant="secondary"
                   disabled={act.isPending}
                   onClick={() => act.mutate({ action: 'guardar-venta' })}
                 >
@@ -119,7 +121,7 @@ function Pago({ pago }: { pago: PagoParaResolver }) {
           )}
         </>
       )}
-    </Card>
+    </li>
   );
 }
 
@@ -127,14 +129,16 @@ function Pago({ pago }: { pago: PagoParaResolver }) {
 export function PagosParaResolver() {
   const pagos = usePagosParaResolver();
   return (
-    <div className="space-y-3">
-      <h3 className="font-bold">Pagos para resolver</h3>
-      {pagos.isPending && <p>Cargando…</p>}
-      <ErrorText error={pagos.error} />
-      {pagos.data?.length === 0 && <p className="text-bata/70">No hay nada para resolver.</p>}
-      {pagos.data?.map((pago) => (
-        <Pago key={pago.id} pago={pago} />
-      ))}
-    </div>
+    <Block title="Pagos para resolver">
+      {pagos.data ? <ErrorText error={pagos.error} /> : <Pending error={pagos.error} />}
+      {pagos.data?.length === 0 && <p className="text-bata-suave">No hay nada para resolver.</p>}
+      {pagos.data && pagos.data.length > 0 && (
+        <ul className="divide-y divide-linea">
+          {pagos.data.map((pago) => (
+            <Pago key={pago.id} pago={pago} />
+          ))}
+        </ul>
+      )}
+    </Block>
   );
 }

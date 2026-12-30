@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ComponentProps } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CLASE_COMPROBANTE_NAMES,
@@ -13,9 +13,11 @@ import {
 } from '@codelabs-pos/shared';
 import { Link } from 'react-router';
 import { useSession } from '../../auth/session';
+import { Pending } from '../../components/Block';
 import { CustomerFields } from '../../components/CustomerFields';
+import { ListActions, ListCell, ListName, ListRow, ListTable } from '../../components/ListTable';
 import { PageHeader } from '../../components/PageHeader';
-import { Button, Card, ErrorText, LinkButton, SelectField } from '../../components/ui';
+import { Badge, Button, ErrorText, LinkButton, SelectField, Warning } from '../../components/ui';
 import { getJson, postJson } from '../../lib/api';
 import { NO_CUSTOMER, readCustomer, type CustomerInput } from '../../lib/customer';
 import { useResumenFacturas } from '../../lib/facturacion';
@@ -29,11 +31,18 @@ const WARNING_DAYS = 3;
 /** La emisión sigue en el servidor: se le da un momento antes de volver a consultar. */
 const REFRESH_DELAY_MS = 2000;
 
-const STATUS_NAMES: Record<EstadoComprobante, string> = {
-  PENDIENTE: 'Pendiente',
-  AUTORIZADO: 'Autorizado',
-  RECHAZADO: 'Rechazado por ARCA',
-  CANCELADO: 'Cancelado: la venta se anuló antes de facturarla',
+const STATUSES: Record<
+  EstadoComprobante,
+  { name: string; tone: ComponentProps<typeof Badge>['tone']; detail?: string }
+> = {
+  PENDIENTE: { name: 'Pendiente', tone: 'warning' },
+  AUTORIZADO: { name: 'Autorizado', tone: 'success' },
+  RECHAZADO: { name: 'Rechazado por ARCA', tone: 'warning' },
+  CANCELADO: {
+    name: 'Cancelado',
+    tone: 'neutral',
+    detail: 'La venta se anuló antes de facturarla',
+  },
 };
 
 function useRetry(request: () => Promise<void>) {
@@ -58,7 +67,7 @@ function Resumen() {
     oldestPendingAt !== null &&
     resumen.dataUpdatedAt - Date.parse(oldestPendingAt) > WARNING_DAYS * DAY_MS;
   return (
-    <Card>
+    <Warning>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           {problem && <p className="font-semibold text-alerta">{problem.message}</p>}
@@ -66,7 +75,10 @@ function Resumen() {
             <p className="text-sm">
               No se reintenta solo: hay que corregirlo primero.{' '}
               {isOwner ? (
-                <Link to="/admin/facturacion/configuracion" className="underline">
+                <Link
+                  to="/admin/facturacion/configuracion"
+                  className="inline-flex min-h-11 items-center font-semibold text-alerta underline underline-offset-2"
+                >
                   Ir a la configuración
                 </Link>
               ) : (
@@ -94,13 +106,13 @@ function Resumen() {
           )}
         </div>
         {pendingCount > 0 && (
-          <Button disabled={retry.isPending} onClick={() => retry.mutate()}>
+          <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate()}>
             {retry.isPending ? 'Reintentando…' : 'Reintentar ahora'}
           </Button>
         )}
       </div>
       <ErrorText error={retry.error} />
-    </Card>
+    </Warning>
   );
 }
 
@@ -119,49 +131,61 @@ function FacturaRow({
       row.customer ? { customer: readCustomer(customer) } : {},
     ),
   );
+  const { name, tone, detail } = STATUSES[row.status];
+  const hasBelow = Boolean(row.error ?? print.error) || row.status === 'RECHAZADO';
   return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">
-            {CLASE_COMPROBANTE_NAMES[row.kind]}{' '}
-            {row.number && <span className="font-mono">{row.number}</span>}
-            {row.isTest && <span className="text-alerta"> · Prueba</span>}
-          </p>
-          <p className="text-sm text-bata/70">
-            {formatDate(row.createdAt)} · {row.sucursalName} · Venta N.º {row.ventaNumber}
-          </p>
-          <p className={`text-sm ${row.status === 'AUTORIZADO' ? 'text-bata/70' : 'text-alerta'}`}>
-            {STATUS_NAMES[row.status]}
-            {row.cae && (
+    <ListRow
+      below={
+        hasBelow && (
+          <div className="max-w-md space-y-3">
+            {row.error && <p className="text-sm text-aviso-texto">{row.error}</p>}
+            <ErrorText error={print.error} />
+            {row.status === 'RECHAZADO' && (
               <>
-                {' · CAE '}
-                <span className="font-mono">{row.cae}</span>
+                {row.customer && <CustomerFields value={customer} onChange={setCustomer} />}
+                <ErrorText error={retry.error} />
+                <Button
+                  variant="secondary"
+                  disabled={retry.isPending}
+                  onClick={() => retry.mutate()}
+                >
+                  {retry.isPending ? 'Reintentando…' : 'Volver a intentar'}
+                </Button>
               </>
             )}
-          </p>
-          {row.error && <p className="text-sm">{row.error}</p>}
-        </div>
-        <div className="flex items-center gap-4">
-          <p className="font-mono text-lg">{formatARS(row.totalCents)}</p>
-          {row.status === 'AUTORIZADO' && (
-            <Button variant="secondary" disabled={print.isPending} onClick={() => print.mutate()}>
-              Imprimir
-            </Button>
-          )}
-        </div>
-      </div>
-      <ErrorText error={print.error} />
-      {row.status === 'RECHAZADO' && (
-        <div className="mt-4 max-w-md space-y-3">
-          {row.customer && <CustomerFields value={customer} onChange={setCustomer} />}
-          <ErrorText error={retry.error} />
-          <Button variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate()}>
-            {retry.isPending ? 'Reintentando…' : 'Volver a intentar'}
+          </div>
+        )
+      }
+    >
+      <ListName>
+        {CLASE_COMPROBANTE_NAMES[row.kind]}
+        {row.isTest && <span className="text-alerta"> · Prueba</span>}
+        {row.number && <span className="block font-mono text-sm font-normal">{row.number}</span>}
+      </ListName>
+      <ListCell label="Venta">
+        N.º {row.ventaNumber}
+        <span className="block text-sm text-bata-suave">
+          {formatDate(row.createdAt)} · {row.sucursalName}
+        </span>
+      </ListCell>
+      <ListCell label="Estado">
+        <Badge tone={tone}>{name}</Badge>
+        {detail && <span className="block text-sm text-bata-suave">{detail}</span>}
+        {row.cae && (
+          <span className="mt-1 block font-mono text-xs text-bata-suave">CAE {row.cae}</span>
+        )}
+      </ListCell>
+      <ListCell label="Total" isNumber>
+        {formatARS(row.totalCents)}
+      </ListCell>
+      <ListActions>
+        {row.status === 'AUTORIZADO' && (
+          <Button variant="secondary" disabled={print.isPending} onClick={() => print.mutate()}>
+            Imprimir
           </Button>
-        </div>
-      )}
-    </Card>
+        )}
+      </ListActions>
+    </ListRow>
   );
 }
 
@@ -190,7 +214,7 @@ export function FacturasPage() {
   });
   const items = facturas.data?.pages.flat() ?? [];
   return (
-    <section className="space-y-4">
+    <section className="space-y-5">
       <PageHeader title="Facturación">
         {isOwner && (
           <LinkButton variant="secondary" to="/admin/facturacion/configuracion">
@@ -202,6 +226,7 @@ export function FacturasPage() {
       <div className="max-w-xs">
         <SelectField
           label="Mostrar"
+          isLabelHidden
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
         >
@@ -209,14 +234,26 @@ export function FacturasPage() {
           <option value="SIN_EMITIR">Pendientes y rechazados</option>
         </SelectField>
       </div>
-      <ErrorText error={facturas.error} />
-      {facturas.isPending && <p>Cargando…</p>}
+      {facturas.data ? <ErrorText error={facturas.error} /> : <Pending error={facturas.error} />}
       {facturas.data && items.length === 0 && (
-        <p className="text-bata/70">No hay comprobantes para mostrar.</p>
+        <p className="text-bata-suave">No hay comprobantes para mostrar.</p>
       )}
-      {items.map((row) => (
-        <FacturaRow key={row.id} row={row} onPrint={print} />
-      ))}
+      {items.length > 0 && (
+        <ListTable
+          label="Comprobantes"
+          columns={[
+            { label: 'Comprobante' },
+            { label: 'Venta' },
+            { label: 'Estado' },
+            { label: 'Total', isNumber: true },
+            { label: 'Acciones', isActions: true },
+          ]}
+        >
+          {items.map((row) => (
+            <FacturaRow key={row.id} row={row} onPrint={print} />
+          ))}
+        </ListTable>
+      )}
       {facturas.hasNextPage && (
         <Button
           variant="secondary"

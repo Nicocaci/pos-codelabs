@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { CajaSchema, CierreSchema } from '@codelabs-pos/shared';
+import { CajaSchema, CierreSchema, formatARS } from '@codelabs-pos/shared';
 import { Link } from 'react-router';
 import { useSession } from '../../auth/session';
+import { ListCell, ListName, ListRow, ListTable } from '../../components/ListTable';
 import { PageHeader } from '../../components/PageHeader';
 import { Button, ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson } from '../../lib/api';
@@ -39,9 +40,9 @@ export function CierresPage() {
   const visibleCajas = cajas.data?.filter((caja) => !sucursalId || caja.sucursal.id === sucursalId);
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-5">
       <PageHeader title="Cierres de caja" />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 items-end gap-2.5 md:grid-cols-4">
         <Field
           label="Desde"
           type="date"
@@ -57,10 +58,11 @@ export function CierresPage() {
         {canChangeSucursal && sucursales.size > 1 && (
           <SelectField
             label="Sucursal"
+            isLabelHidden
             value={filters.sucursalId}
             onChange={(event) => set({ sucursalId: event.target.value, cajaId: '' })}
           >
-            <option value="">Todas</option>
+            <option value="">Todas las sucursales</option>
             {[...sucursales].map(([id, name]) => (
               <option key={id} value={id}>
                 {name}
@@ -71,10 +73,11 @@ export function CierresPage() {
         {(visibleCajas?.length ?? 0) > 1 && (
           <SelectField
             label="Caja"
+            isLabelHidden
             value={filters.cajaId}
             onChange={(event) => set({ cajaId: event.target.value })}
           >
-            <option value="">Todas</option>
+            <option value="">Todas las cajas</option>
             {visibleCajas?.map((caja) => (
               <option key={caja.id} value={caja.id}>
                 {sucursalId ? caja.name : `${caja.sucursal.name} · ${caja.name}`}
@@ -84,32 +87,49 @@ export function CierresPage() {
         )}
       </div>
       <ErrorText error={cierres.error ?? cajas.error} />
-      {cierres.isPending && <p>Cargando…</p>}
+      {cierres.isPending && <p className="text-bata-suave">Cargando…</p>}
       {cierres.data && items.length === 0 && (
-        <p className="text-bata/70">No hay cierres para mostrar.</p>
+        <p className="text-bata-suave">No hay cierres para mostrar.</p>
       )}
-      <ul className="space-y-3">
-        {items.map((cierre) => (
-          <li key={cierre.id}>
-            <Link
-              to={`/admin/cierres/${cierre.id}`}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-probeta/40 p-5 ring-1 ring-probeta hover:bg-probeta/70"
-            >
-              <span>
-                <span className="block font-semibold">
+      {items.length > 0 && (
+        <ListTable
+          label="Cierres de caja"
+          columns={[
+            { label: 'Caja' },
+            { label: 'Apertura' },
+            { label: 'Cierre' },
+            { label: 'Contado', isNumber: true },
+            { label: 'Diferencia' },
+          ]}
+        >
+          {items.map((cierre) => (
+            <ListRow key={cierre.id}>
+              <ListName>
+                <Link
+                  to={`/admin/cierres/${cierre.id}`}
+                  className="inline-flex min-h-11 items-center hover:text-reactivo"
+                >
                   {cierre.sucursalName} · {cierre.cajaName}
-                </span>
-                <span className="block text-sm text-bata/70">
-                  {formatDate(cierre.openedAt)} a {formatDate(cierre.closedAt)} · Cerró{' '}
-                  {cierre.closedByName}
-                </span>
-                {cierre.closingNote && <span className="block text-sm">{cierre.closingNote}</span>}
-              </span>
-              <Difference counted={cierre.countedCashCents} expected={cierre.expectedCashCents} />
-            </Link>
-          </li>
-        ))}
-      </ul>
+                </Link>
+                {cierre.closingNote && (
+                  <p className="pb-1 text-sm font-normal text-bata-suave">{cierre.closingNote}</p>
+                )}
+              </ListName>
+              <ListCell label="Apertura">{formatDate(cierre.openedAt)}</ListCell>
+              <ListCell label="Cierre">
+                {formatDate(cierre.closedAt)}
+                <span className="block text-sm text-bata-suave">{cierre.closedByName}</span>
+              </ListCell>
+              <ListCell label="Contado" isNumber>
+                {formatARS(cierre.countedCashCents)}
+              </ListCell>
+              <ListCell label="Diferencia">
+                <Difference counted={cierre.countedCashCents} expected={cierre.expectedCashCents} />
+              </ListCell>
+            </ListRow>
+          ))}
+        </ListTable>
+      )}
       {cierres.hasNextPage && (
         <Button
           variant="secondary"

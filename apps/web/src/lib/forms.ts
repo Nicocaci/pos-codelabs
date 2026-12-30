@@ -48,3 +48,15 @@ const dateFormat = new Intl.DateTimeFormat('es-AR', {
 export function formatDate(iso: string): string {
   return dateFormat.format(new Date(iso));
 }
+
+/** "8 rubros · 1 desactivado" */
+export function countText(
+  items: { isActive: boolean }[] | undefined,
+  [one, many]: [string, string],
+  [inactive, inactives]: [string, string],
+): string | undefined {
+  if (!items) return undefined;
+  const off = items.filter(({ isActive }) => !isActive).length;
+  const text = plural(items.length, one, many);
+  return off > 0 ? `${text} · ${plural(off, inactive, inactives)}` : text;
+}

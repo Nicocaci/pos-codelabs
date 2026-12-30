@@ -2,10 +2,19 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SucursalSchema, UsuarioSchema, type Rol, type Usuario } from '@codelabs-pos/shared';
 import { useSession } from '../../auth/session';
+import { Block, Pending } from '../../components/Block';
+import {
+  ListActions,
+  ListCell,
+  ListFormRow,
+  ListName,
+  ListRow,
+  ListTable,
+} from '../../components/ListTable';
 import { PageHeader } from '../../components/PageHeader';
-import { Button, Card, ErrorText, Field, SelectField } from '../../components/ui';
+import { Badge, Button, ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson, putJson, sendJson } from '../../lib/api';
-import { readForm } from '../../lib/forms';
+import { countText, readForm } from '../../lib/forms';
 import { ROLE_NAMES } from '../../lib/roles';
 
 const pinProps = {
@@ -67,7 +76,7 @@ function EmpleadoForm({ user, onDone }: { user?: Usuario; onDone: () => void }) 
         });
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Nombre" name="name" defaultValue={user?.name} maxLength={80} required />
         {isOwner && !isEditingOwner && (
           <>
@@ -205,25 +214,30 @@ export function EmpleadosPage() {
 
   const renderUser = (user: Usuario) => {
     if (editing !== null && editing !== 'new' && editing.id === user.id) {
-      return editing.mode === 'data' ? (
-        <EmpleadoForm user={user} onDone={close} />
-      ) : (
-        <CredentialForm user={user} kind={editing.mode} onDone={close} />
+      return (
+        <ListFormRow key={user.id}>
+          {editing.mode === 'data' ? (
+            <EmpleadoForm user={user} onDone={close} />
+          ) : (
+            <CredentialForm user={user} kind={editing.mode} onDone={close} />
+          )}
+        </ListFormRow>
       );
     }
     return (
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="font-semibold">
-            {user.name}
-            {!user.isActive && <span className="text-alerta"> · Desactivado</span>}
-          </p>
-          <p className="text-sm text-bata/70">
-            {ROLE_NAMES[user.role]} · {user.email ?? 'Sin email'} ·{' '}
-            {user.hasPin ? 'Con PIN' : 'Sin PIN'}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <ListRow key={user.id}>
+        <ListName>
+          <span className="mr-3">{user.name}</span>
+          {!user.isActive && <Badge tone="warning">Desactivado</Badge>}
+        </ListName>
+        <ListCell label="Rol">{ROLE_NAMES[user.role]}</ListCell>
+        <ListCell label="Email">
+          <span className="block wrap-anywhere @min-[40rem]:min-w-30">
+            {user.email ?? 'Sin email'}
+          </span>
+        </ListCell>
+        <ListCell label="PIN">{user.hasPin ? 'Con PIN' : 'Sin PIN'}</ListCell>
+        <ListActions isWide>
           <Button variant="secondary" onClick={() => setEditing({ id: user.id, mode: 'data' })}>
             Editar
           </Button>
@@ -238,26 +252,44 @@ export function EmpleadosPage() {
               Cambiar contraseña
             </Button>
           )}
-        </div>
-      </div>
+        </ListActions>
+      </ListRow>
     );
   };
 
   return (
-    <section className="space-y-4">
-      <PageHeader title="Empleados">
-        <Button onClick={() => setEditing('new')}>Nuevo empleado</Button>
+    <section className="space-y-5">
+      <PageHeader
+        title="Empleados"
+        detail={countText(users.data, ['empleado', 'empleados'], ['desactivado', 'desactivados'])}
+      >
+        <Button
+          variant={editing === null ? 'primary' : 'secondary'}
+          onClick={() => setEditing('new')}
+        >
+          Nuevo empleado
+        </Button>
       </PageHeader>
       {editing === 'new' && (
-        <Card>
+        <Block title="Nuevo empleado">
           <EmpleadoForm onDone={close} />
-        </Card>
+        </Block>
       )}
-      {users.isPending && <p>Cargando…</p>}
-      <ErrorText error={users.error} />
-      {users.data?.map((user) => (
-        <Card key={user.id}>{renderUser(user)}</Card>
-      ))}
+      {!users.data && <Pending error={users.error} />}
+      {users.data && users.data.length > 0 && (
+        <ListTable
+          label="Empleados"
+          columns={[
+            { label: 'Nombre' },
+            { label: 'Rol' },
+            { label: 'Email' },
+            { label: 'PIN' },
+            { label: 'Acciones', isActions: true },
+          ]}
+        >
+          {users.data.map(renderUser)}
+        </ListTable>
+      )}
     </section>
   );
 }

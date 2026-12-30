@@ -13,7 +13,7 @@ const toneClasses: Record<Tone, string> = {
 function StatusRow({ label, value, tone }: { label: string; value: string; tone: Tone }) {
   return (
     <div className="flex items-center justify-between gap-4 py-3">
-      <dt className="text-bata/80">{label}</dt>
+      <dt className="text-bata-suave">{label}</dt>
       <dd className={`rounded-md px-3 py-1 font-mono text-sm font-semibold ${toneClasses[tone]}`}>
         {value}
       </dd>
@@ -47,11 +47,11 @@ export function HealthPage() {
 
   return (
     <main className="flex min-h-full items-center justify-center p-6">
-      <section className="w-full max-w-md rounded-2xl bg-probeta/40 p-8 ring-1 ring-probeta">
+      <section className="w-full max-w-md rounded-2xl bg-panel p-8">
         <p className="font-mono text-sm tracking-widest text-reactivo uppercase">Codelabs POS</p>
-        <h1 className="mt-2 text-3xl font-bold">Estado del sistema</h1>
+        <h1 className="mt-2 text-titulo font-bold">Estado del sistema</h1>
 
-        <dl className="mt-6 divide-y divide-probeta">
+        <dl className="mt-6 divide-y divide-linea">
           <StatusRow label="API" value={apiText} tone={apiTone} />
           <StatusRow label="Base de datos" value={dbText} tone={dbTone} />
         </dl>
@@ -63,7 +63,7 @@ export function HealthPage() {
         )}
 
         {health.data && (
-          <p className="mt-6 font-mono text-xs text-bata/60">
+          <p className="mt-6 font-mono text-xs text-bata-suave">
             Última respuesta: {formatDateTime(health.data.timestamp)}
           </p>
         )}
@@ -72,7 +72,7 @@ export function HealthPage() {
           type="button"
           onClick={() => void health.refetch()}
           disabled={health.isFetching}
-          className="mt-6 min-h-12 w-full rounded-xl bg-reactivo px-4 text-lg font-semibold text-tinta transition hover:brightness-110 disabled:opacity-60"
+          className="mt-6 min-h-12 w-full rounded-control bg-reactivo px-4 font-bold text-tinta transition hover:brightness-110 disabled:opacity-60"
         >
           {health.isFetching ? 'Consultando…' : 'Volver a consultar'}
         </button>

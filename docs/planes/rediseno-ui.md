@@ -141,6 +141,12 @@ Aprobadas por Nico el 30/12/2026, junto con el plan de la etapa 1.
 ### Resto del panel (etapa 4)
 
 - Los títulos de bloque pasan de `h3` a `h2`, porque el de la pantalla ahora es `h1`. Un test de Mercado Pago busca "Sucursales" con `selector: 'h3'` para comprobar que **no** está: hay que cambiarlo junto con la pantalla, o pasaría siempre.
+- **Listas**: `ListTable`. Si el bloque mide menos de 40rem, cada fila pasa a ser una ficha con el nombre de cada dato. Se edita en el lugar de la fila.
+- **Cierres y Comprobantes** siguen con "Ver más": su consulta no trae el total, así que no hay cantidad en el título ni "1 a 50 de 130" sin tocar la API.
+- **Cierres**: al detalle se entra por el nombre de la caja, no por toda la fila.
+- **Configuración de facturación** conserva los pasos numerados. "Guardar", arriba, guarda solo los datos fiscales; el certificado y la activación tienen su propio botón.
+- **Mercado Pago** no tiene "Guardar" arriba: cada sucursal se activa por separado.
+- Los estilos que comparten botones, enlaces y selectores de archivo están en `lib/styles.ts`.
 
 ### Caja (etapa 5)
 
@@ -166,6 +172,6 @@ Una rama (`feat/rediseno-ui`), al menos un commit por etapa. Al terminar cada un
 - [x] 1. Base: colores, íconos, componentes comunes y menú lateral
 - [x] 2. Inicio
 - [x] 3. Productos, Editar producto y Reportes
-- [ ] 4. Resto del panel y pantalla de ingreso
+- [x] 4. Resto del panel y pantalla de ingreso
 - [ ] 5. Caja
 - [ ] 6. Celular, estados vacíos, de carga y de error, y revisión final

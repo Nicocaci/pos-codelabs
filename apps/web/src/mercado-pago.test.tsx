@@ -52,7 +52,7 @@ describe('Mercado Pago en el panel', () => {
     });
     renderApp('/admin/mercado-pago');
     expect(await screen.findByRole('button', { name: 'Conectar Mercado Pago' })).toBeDisabled();
-    expect(screen.queryByText('Sucursales', { selector: 'h3' })).toBeNull();
+    expect(screen.queryByText('Sucursales', { selector: 'h2' })).toBeNull();
   });
 
   it('al volver de Mercado Pago manda el código una sola vez y muestra la cuenta', async () => {

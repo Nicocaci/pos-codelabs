@@ -197,7 +197,7 @@ export function MovementInfo({ movement }: { movement: CashMovement }) {
         </span>{' '}
         · {reason}
       </p>
-      <p className="text-sm text-bata/70">
+      <p className="text-sm text-bata-suave">
         {formatDate(createdAt)} · {userName}
       </p>
       {voided && (

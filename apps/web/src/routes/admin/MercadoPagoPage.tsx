@@ -11,11 +11,13 @@ import {
 } from '@codelabs-pos/shared';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useSession } from '../../auth/session';
+import { Block, NARROW, Pending, WIDE } from '../../components/Block';
 import { PageHeader } from '../../components/PageHeader';
-import { Button, Card, ErrorText, Field, SelectField } from '../../components/ui';
+import { Badge, Button, Card, ErrorText, Field, SelectField, Warning } from '../../components/ui';
 import { getJson, sendJson } from '../../lib/api';
 import { readForm } from '../../lib/forms';
 import { CONEXION_KEY } from '../../lib/pagos';
+import { textLinkStyles } from '../../lib/styles';
 import { PagosParaResolver } from './PagosParaResolver';
 
 type Sucursal = ConexionMp['sucursales'][number];
@@ -48,8 +50,7 @@ function Cuenta({ account, isAvailable }: Pick<ConexionMp, 'account' | 'isAvaila
     },
   });
   return (
-    <Card>
-      <h3 className="mb-4 font-bold">Cuenta</h3>
+    <Block title="Cuenta" className={NARROW}>
       {account ? (
         <p>
           Conectada a la cuenta <span className="font-mono">{account.mpUserId}</span>.
@@ -64,18 +65,18 @@ function Cuenta({ account, isAvailable }: Pick<ConexionMp, 'account' | 'isAvaila
         </p>
       )}
       {account?.problem && (
-        <p role="alert" className="mt-3 rounded-xl bg-alerta px-4 py-3 font-semibold text-tinta">
-          {account.problem}
-        </p>
+        <Warning isAlert>
+          <p className="font-semibold">{account.problem}</p>
+        </Warning>
       )}
       {!isAvailable && (
-        <p className="mt-3 text-alerta">
+        <p className="text-alerta">
           Este sistema todavía no tiene configurado Mercado Pago. Avisale a Codelabs.
         </p>
       )}
       <ErrorText error={connect.error ?? disconnect.error} />
       {isLeaving ? (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <p className="w-full">
             Las cajas vuelven a registrar el QR a mano, y no se pueden devolver pagos desde acá.
           </p>
@@ -91,7 +92,7 @@ function Cuenta({ account, isAvailable }: Pick<ConexionMp, 'account' | 'isAvaila
           </Button>
         </div>
       ) : (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant={account && !account.problem ? 'secondary' : 'primary'}
             disabled={!isAvailable || connect.isPending || connect.isSuccess}
@@ -106,7 +107,7 @@ function Cuenta({ account, isAvailable }: Pick<ConexionMp, 'account' | 'isAvaila
           )}
         </div>
       )}
-    </Card>
+    </Block>
   );
 }
 
@@ -168,7 +169,7 @@ function LocationForm({ sucursal }: { sucursal: Sucursal }) {
         });
       }}
     >
-      <p className="text-sm text-bata/80">
+      <p className="text-sm text-bata-suave">
         Mercado Pago pide la dirección real: la usa para los impuestos y la muestra en su mapa.
         {sucursal.address && <> La que tenés cargada es «{sucursal.address}».</>}
       </p>
@@ -228,7 +229,7 @@ function LocationForm({ sucursal }: { sucursal: Sucursal }) {
       </div>
       <ErrorText error={locationError ?? save.error} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" variant="secondary" disabled={save.isPending}>
           {save.isPending ? 'Creando en Mercado Pago…' : 'Activar el QR en esta sucursal'}
         </Button>
         <Button variant="secondary" onClick={readPosition}>
@@ -239,18 +240,18 @@ function LocationForm({ sucursal }: { sucursal: Sucursal }) {
   );
 }
 
-function SucursalCard({ sucursal }: { sucursal: Sucursal }) {
+function SucursalItem({ sucursal }: { sucursal: Sucursal }) {
   const { name, isReady, cajas } = sucursal;
   return (
-    <Card>
-      <p className="font-semibold">
-        {name}
+    <li className="py-4 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center gap-3">
+        <h3 className="font-semibold">{name}</h3>
         {isReady ? (
-          <span className="text-reactivo"> · QR automático activo</span>
+          <Badge tone="success">QR automático activo</Badge>
         ) : (
-          <span className="text-alerta"> · Falta la dirección</span>
+          <Badge tone="warning">Falta la dirección</Badge>
         )}
-      </p>
+      </div>
       {isReady ? (
         <ul className="mt-2 text-sm">
           {cajas.map((caja) => (
@@ -265,7 +266,7 @@ function SucursalCard({ sucursal }: { sucursal: Sucursal }) {
       ) : (
         <LocationForm sucursal={sucursal} />
       )}
-    </Card>
+    </li>
   );
 }
 
@@ -277,22 +278,21 @@ function Conexion() {
     refetchInterval: ({ state }) =>
       state.data?.account && state.data.sucursales.some(hasPendingCaja) ? 10_000 : false,
   });
-  if (!conexion.data) {
-    return conexion.error ? <ErrorText error={conexion.error} /> : <p>Cargando…</p>;
-  }
+  if (!conexion.data) return <Pending error={conexion.error} />;
   const { account, isAvailable, sucursales } = conexion.data;
   return (
-    <>
+    <div className="flex flex-wrap items-start gap-6">
       <Cuenta account={account} isAvailable={isAvailable} />
       {account && (
-        <>
-          <h3 className="font-bold">Sucursales</h3>
-          {sucursales.map((sucursal) => (
-            <SucursalCard key={sucursal.id} sucursal={sucursal} />
-          ))}
-        </>
+        <Block title="Sucursales" className={WIDE}>
+          <ul className="divide-y divide-linea">
+            {sucursales.map((sucursal) => (
+              <SucursalItem key={sucursal.id} sucursal={sucursal} />
+            ))}
+          </ul>
+        </Block>
       )}
-    </>
+    </div>
   );
 }
 
@@ -302,7 +302,7 @@ const hasPendingCaja = ({ isReady, cajas }: Sucursal) =>
 export function MercadoPagoPage() {
   const isOwner = useSession().user.role === 'DUENO';
   return (
-    <section className="space-y-4">
+    <section className="space-y-6">
       <PageHeader title="Mercado Pago" />
       <PagosParaResolver />
       {isOwner && <Conexion />}
@@ -341,7 +341,7 @@ export function AutorizarMercadoPagoPage() {
   return (
     <Card>
       <ErrorText error={error} />
-      <Link to="/admin/mercado-pago" replace className="flex min-h-12 items-center underline">
+      <Link to="/admin/mercado-pago" replace className={textLinkStyles}>
         Volver a Mercado Pago
       </Link>
     </Card>

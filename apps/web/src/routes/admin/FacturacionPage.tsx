@@ -12,10 +12,12 @@ import {
 } from '@codelabs-pos/shared';
 import { Link, Navigate } from 'react-router';
 import { useSession } from '../../auth/session';
+import { Block, Pending } from '../../components/Block';
 import { PageHeader } from '../../components/PageHeader';
-import { Button, Card, ErrorText, Field, SelectField } from '../../components/ui';
+import { Button, ErrorText, Field, SelectField, Warning } from '../../components/ui';
 import { getJson, sendJson } from '../../lib/api';
 import { formatDate, readForm } from '../../lib/forms';
+import { linkButtonStyles, textareaStyles, textLinkStyles } from '../../lib/styles';
 
 const KEY = ['facturacion'];
 
@@ -29,7 +31,21 @@ function useOnSaved() {
   };
 }
 
-function DatosForm({ datos }: { datos: Facturacion['datos'] }) {
+const TITLE = 'Configuración de facturación';
+const BACK = { to: '/admin/facturacion', label: 'Volver a Facturación' };
+const HALF = 'flex-[1_1_24rem]';
+const FORM_ID = 'datos-fiscales';
+
+/** El encabezado va acá porque "Guardar" está arriba. `below` y `aside` son los pasos siguientes. */
+function DatosForm({
+  datos,
+  below,
+  aside,
+}: {
+  datos: Facturacion['datos'];
+  below: ReactNode;
+  aside: ReactNode;
+}) {
   const onSuccess = useOnSaved();
   const [environment, setEnvironment] = useState<string>(datos?.environment ?? 'HOMOLOGACION');
   const save = useMutation({
@@ -38,92 +54,113 @@ function DatosForm({ datos }: { datos: Facturacion['datos'] }) {
   });
   const changesEnvironment = datos !== null && environment !== datos.environment;
   return (
-    <form
-      className="space-y-4"
-      onSubmit={(event) => {
-        const field = readForm(event);
-        save.mutate({
-          cuit: field('cuit'),
-          legalName: field('legalName'),
-          ivaCondition: field('ivaCondition'),
-          grossIncome: field('grossIncome'),
-          activityStart: field('activityStart'),
-          environment,
-        });
-      }}
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="CUIT"
-          name="cuit"
-          inputMode="numeric"
-          defaultValue={datos ? formatCuit(datos.cuit) : ''}
-          required
-        />
-        <Field
-          label="Razón social"
-          name="legalName"
-          maxLength={120}
-          defaultValue={datos?.legalName}
-          required
-        />
-        <SelectField
-          label="Condición frente al IVA"
-          name="ivaCondition"
-          defaultValue={datos?.ivaCondition ?? ''}
-          required
+    <>
+      <PageHeader title={TITLE} back={BACK}>
+        {save.isSuccess && !changesEnvironment && (
+          <p role="status" className="text-reactivo">
+            Guardado
+          </p>
+        )}
+        <Button
+          type="submit"
+          form={FORM_ID}
+          variant={changesEnvironment ? 'warning' : 'primary'}
+          disabled={save.isPending}
         >
-          <option value="" disabled>
-            Elegí una
-          </option>
-          {Object.entries(CONDICION_IVA_NAMES).map(([value, name]) => (
-            <option key={value} value={value}>
-              {name}
-            </option>
-          ))}
-        </SelectField>
-        <Field
-          label="Ingresos brutos"
-          name="grossIncome"
-          maxLength={40}
-          hint="Número de inscripción, o «Exento»."
-          defaultValue={datos?.grossIncome}
-          required
-        />
-        <Field
-          label="Inicio de actividades"
-          name="activityStart"
-          type="date"
-          defaultValue={datos?.activityStart}
-          required
-        />
-        <SelectField
-          label="Ambiente"
-          value={environment}
-          onChange={(event) => setEnvironment(event.target.value)}
-        >
-          <option value="HOMOLOGACION">Prueba (sin valor fiscal)</option>
-          <option value="PRODUCCION">Producción (facturas reales)</option>
-        </SelectField>
-      </div>
-      {changesEnvironment && (
-        <p role="alert" className="rounded-xl bg-alerta px-4 py-3 font-semibold text-tinta">
-          {environment === 'PRODUCCION'
-            ? 'Las facturas van a ser reales. '
-            : 'Las ventas dejan de tener factura real. '}
-          Al guardar se apaga la facturación hasta que la actives de nuevo.
-        </p>
-      )}
+          {changesEnvironment ? 'Cambiar de ambiente' : 'Guardar'}
+        </Button>
+      </PageHeader>
       <ErrorText error={save.error} />
-      {save.isSuccess && !changesEnvironment && <p role="status">Guardado.</p>}
-      <Button
-        type="submit"
-        variant={changesEnvironment ? 'warning' : 'primary'}
-        disabled={save.isPending}
-      >
-        {changesEnvironment ? 'Cambiar de ambiente' : 'Guardar'}
-      </Button>
-    </form>
+      <div className="flex flex-wrap items-start gap-6">
+        <div className={`min-w-0 space-y-6 ${HALF}`}>
+          <Block title="1. Datos fiscales">
+            <form
+              id={FORM_ID}
+              className="space-y-4"
+              onChange={() => save.isSuccess && save.reset()}
+              onSubmit={(event) => {
+                const field = readForm(event);
+                save.mutate({
+                  cuit: field('cuit'),
+                  legalName: field('legalName'),
+                  ivaCondition: field('ivaCondition'),
+                  grossIncome: field('grossIncome'),
+                  activityStart: field('activityStart'),
+                  environment,
+                });
+              }}
+            >
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field
+                  label="CUIT"
+                  name="cuit"
+                  inputMode="numeric"
+                  defaultValue={datos ? formatCuit(datos.cuit) : ''}
+                  required
+                />
+                <Field
+                  label="Razón social"
+                  name="legalName"
+                  maxLength={120}
+                  defaultValue={datos?.legalName}
+                  required
+                />
+                <SelectField
+                  label="Condición frente al IVA"
+                  name="ivaCondition"
+                  defaultValue={datos?.ivaCondition ?? ''}
+                  required
+                >
+                  <option value="" disabled>
+                    Elegí una
+                  </option>
+                  {Object.entries(CONDICION_IVA_NAMES).map(([value, name]) => (
+                    <option key={value} value={value}>
+                      {name}
+                    </option>
+                  ))}
+                </SelectField>
+                <Field
+                  label="Ingresos brutos"
+                  name="grossIncome"
+                  maxLength={40}
+                  hint="Número de inscripción, o «Exento»."
+                  defaultValue={datos?.grossIncome}
+                  required
+                />
+                <Field
+                  label="Inicio de actividades"
+                  name="activityStart"
+                  type="date"
+                  defaultValue={datos?.activityStart}
+                  required
+                />
+                <SelectField
+                  label="Ambiente"
+                  value={environment}
+                  onChange={(event) => setEnvironment(event.target.value)}
+                >
+                  <option value="HOMOLOGACION">Prueba (sin valor fiscal)</option>
+                  <option value="PRODUCCION">Producción (facturas reales)</option>
+                </SelectField>
+              </div>
+              {changesEnvironment && (
+                <Warning isAlert>
+                  <p className="font-semibold">
+                    {environment === 'PRODUCCION'
+                      ? 'Las facturas van a ser reales. '
+                      : 'Las ventas dejan de tener factura real. '}
+                    Al guardar se apaga la facturación hasta que la actives de nuevo.
+                  </p>
+                </Warning>
+              )}
+            </form>
+          </Block>
+          {below}
+        </div>
+        {aside && <div className={`min-w-0 space-y-6 ${HALF}`}>{aside}</div>}
+      </div>
+    </>
   );
 }
 
@@ -134,7 +171,7 @@ function PuntosDeVenta() {
   });
   return (
     <div className="space-y-3">
-      <p className="text-sm text-bata/80">
+      <p className="text-sm text-bata-suave">
         Cada sucursal necesita un punto de venta de ARCA para web services. No sirve uno que ya uses
         en la página de ARCA o en otro sistema.
       </p>
@@ -154,7 +191,7 @@ function PuntosDeVenta() {
             </li>
           ))}
       </ul>
-      <Link to="/admin/sucursales" className="inline-flex min-h-12 items-center underline">
+      <Link to="/admin/sucursales" className={textLinkStyles}>
         Editar las sucursales
       </Link>
     </div>
@@ -175,9 +212,6 @@ const STEPS: Record<AmbienteArca, string[]> = {
     'En el Administrador de Relaciones, autorizá ese alias para el servicio de Facturación Electrónica.',
   ],
 };
-
-const textareaStyles =
-  'w-full rounded-xl border border-probeta bg-tinta p-3 font-mono text-xs outline-none focus:border-reactivo';
 
 function Certificado({
   certificate,
@@ -222,7 +256,7 @@ function Certificado({
       {pedido.data && (
         <div className="space-y-3">
           <label className="block">
-            <span className="mb-1 block text-sm text-bata/80">Pedido de certificado</span>
+            <span className="mb-1.5 block text-sm text-bata-media">Pedido de certificado</span>
             <textarea
               readOnly
               rows={6}
@@ -232,7 +266,7 @@ function Certificado({
             />
           </label>
           <a
-            className="inline-flex min-h-12 items-center rounded-xl bg-probeta px-5 font-semibold"
+            className={linkButtonStyles('secondary')}
             download={pedido.data.fileName}
             href={`data:application/pkcs10,${encodeURIComponent(pedido.data.csr)}`}
           >
@@ -241,7 +275,7 @@ function Certificado({
         </div>
       )}
       {(hasPendingRequest || !certificate) && (
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-bata/80">
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-bata-suave">
           {STEPS[environment].map((step) => (
             <li key={step}>{step}</li>
           ))}
@@ -256,7 +290,7 @@ function Certificado({
           }}
         >
           <label className="block">
-            <span className="mb-1 block text-sm text-bata/80">Certificado de ARCA</span>
+            <span className="mb-1.5 block text-sm text-bata-media">Certificado de ARCA</span>
             <textarea
               rows={4}
               className={textareaStyles}
@@ -265,11 +299,11 @@ function Certificado({
               onChange={(event) => setText(event.target.value)}
             />
           </label>
-          <label className="block text-sm text-bata/80">
+          <label className="block text-sm text-bata-suave">
             O elegí el archivo{' '}
             <input
               type="file"
-              className="file:mr-3 file:min-h-12 file:cursor-pointer file:rounded-xl file:bg-probeta file:px-5 file:font-semibold file:text-bata"
+              className="mt-1.5 block max-w-full file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-control file:border file:border-solid file:border-probeta file:bg-transparent file:px-4.5 file:font-semibold file:text-bata"
               accept=".crt,.pem,.cer"
               onChange={(event) => {
                 const file = event.target.files?.[0];
@@ -278,7 +312,7 @@ function Certificado({
             />
           </label>
           <ErrorText error={upload.error} />
-          <Button type="submit" disabled={upload.isPending || !text.trim()}>
+          <Button type="submit" variant="secondary" disabled={upload.isPending || !text.trim()}>
             Cargar el certificado
           </Button>
         </form>
@@ -311,7 +345,7 @@ function Activacion({ isEnabled }: { isEnabled: boolean }) {
           {test.isPending ? 'Probando…' : 'Probar la conexión'}
         </Button>
         <Button
-          variant={isEnabled ? 'warning' : 'primary'}
+          variant={isEnabled ? 'warning' : 'secondary'}
           disabled={toggle.isPending}
           onClick={() => toggle.mutate()}
         >
@@ -335,15 +369,6 @@ function Activacion({ isEnabled }: { isEnabled: boolean }) {
   );
 }
 
-function Step({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Card>
-      <h3 className="mb-4 font-bold">{title}</h3>
-      {children}
-    </Card>
-  );
-}
-
 export function FacturacionPage() {
   const isOwner = useSession().user.role === 'DUENO';
   const facturacion = useQuery({
@@ -353,37 +378,44 @@ export function FacturacionPage() {
   });
   if (!isOwner) return <Navigate to="/admin/facturacion" replace />;
   if (!facturacion.data) {
-    return facturacion.error ? <ErrorText error={facturacion.error} /> : <p>Cargando…</p>;
+    return (
+      <>
+        <PageHeader title={TITLE} back={BACK} />
+        <Pending error={facturacion.error} />
+      </>
+    );
   }
   const { datos, certificate, hasPendingRequest, isEnabled } = facturacion.data;
   return (
-    <section className="space-y-4">
-      <PageHeader
-        title="Configuración de facturación"
-        back={{ to: '/admin/facturacion', label: 'Volver a Facturación' }}
+    <div className="space-y-5">
+      <DatosForm
+        datos={datos}
+        below={
+          datos && (
+            <Block title="2. Puntos de venta">
+              <PuntosDeVenta />
+            </Block>
+          )
+        }
+        aside={
+          datos && (
+            <>
+              <Block title="3. Certificado de ARCA">
+                <Certificado
+                  // Cada ambiente tiene el suyo.
+                  key={datos.environment}
+                  environment={datos.environment}
+                  certificate={certificate}
+                  hasPendingRequest={hasPendingRequest}
+                />
+              </Block>
+              <Block title="4. Probar y activar">
+                <Activacion isEnabled={isEnabled} />
+              </Block>
+            </>
+          )
+        }
       />
-      <Step title="1. Datos fiscales">
-        <DatosForm datos={datos} />
-      </Step>
-      {datos && (
-        <>
-          <Step title="2. Puntos de venta">
-            <PuntosDeVenta />
-          </Step>
-          <Step title="3. Certificado de ARCA">
-            <Certificado
-              // Cada ambiente tiene el suyo.
-              key={datos.environment}
-              environment={datos.environment}
-              certificate={certificate}
-              hasPendingRequest={hasPendingRequest}
-            />
-          </Step>
-          <Step title="4. Probar y activar">
-            <Activacion isEnabled={isEnabled} />
-          </Step>
-        </>
-      )}
-    </section>
+    </div>
   );
 }

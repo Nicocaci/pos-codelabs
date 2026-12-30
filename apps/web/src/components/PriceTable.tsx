@@ -16,22 +16,22 @@ export function PriceTable({ rows, total }: { rows: PriceRow[]; total: number })
         <table className="w-full text-left text-sm">
           <thead className="sticky top-0 bg-panel-alto text-bata-suave">
             <tr>
-              <th className="px-4 py-2">Producto</th>
-              <th className="px-4 py-2 text-right">Antes</th>
-              <th className="px-4 py-2 text-right">Después</th>
+              <th className="px-2 py-2 sm:px-4">Producto</th>
+              <th className="px-2 py-2 sm:px-4 text-right">Antes</th>
+              <th className="px-2 py-2 sm:px-4 text-right">Después</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.key} className="border-t border-linea">
-                <td className="px-4 py-2">
+                <td className="px-2 py-2 sm:px-4">
                   {row.name}
                   {row.note && <span className="text-bata-suave"> · {row.note}</span>}
                 </td>
-                <td className="px-4 py-2 text-right font-mono whitespace-nowrap text-bata-suave">
+                <td className="px-2 py-2 sm:px-4 text-right font-mono whitespace-nowrap text-bata-suave">
                   {row.oldPriceCents === null ? '—' : formatARS(row.oldPriceCents)}
                 </td>
-                <td className="px-4 py-2 text-right font-mono whitespace-nowrap">
+                <td className="px-2 py-2 sm:px-4 text-right font-mono whitespace-nowrap">
                   {formatARS(row.newPriceCents)}
                 </td>
               </tr>

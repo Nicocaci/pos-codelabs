@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate } from 'react-router';
 import type { FormEvent } from 'react';
 import { useSessionContext } from '../auth/session';
+import { Logo } from '../components/icons';
 import { Button, Card, ErrorText, Field } from '../components/ui';
 import { login } from '../lib/api';
 
@@ -26,9 +27,12 @@ export function LoginPage() {
   return (
     <main className="flex min-h-full items-center justify-center p-6">
       <div className="w-full max-w-sm">
+        <p className="mb-6 flex items-center justify-center gap-3 text-xl font-bold">
+          <Logo className="size-10" />
+          Codelabs POS
+        </p>
         <Card>
-          <p className="font-mono text-sm tracking-widest text-reactivo uppercase">Codelabs POS</p>
-          <h1 className="mt-1 mb-6 text-3xl font-bold">Entrar</h1>
+          <h1 className="mb-5 text-titulo leading-tight font-bold">Entrar</h1>
           <form onSubmit={submit} className="space-y-4">
             <Field
               label="Email"
@@ -51,7 +55,10 @@ export function LoginPage() {
             </Button>
           </form>
           {session && (
-            <Link to="/pos" className="mt-4 block text-center text-sm underline">
+            <Link
+              to="/pos"
+              className="mt-3 -mb-2 flex min-h-12 items-center justify-center text-reactivo underline underline-offset-2"
+            >
               Volver a la caja
             </Link>
           )}
