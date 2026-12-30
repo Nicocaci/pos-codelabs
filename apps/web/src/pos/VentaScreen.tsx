@@ -407,6 +407,7 @@ export function VentaScreen({
 
   // La lista se desplaza sola: lo último que se tocó tiene que quedar a la vista.
   const selectedRef = useRef<HTMLLIElement>(null);
+  const cobroRef = useRef<HTMLElement>(null);
   useEffect(() => {
     selectedRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [cart.items, cart.selectedId]);
@@ -439,7 +440,7 @@ export function VentaScreen({
             aria-label="Buscar producto o escanear código"
             aria-keyshortcuts="F2"
             placeholder="Escaneá o buscá un producto"
-            className="h-15 min-w-0 flex-1 bg-transparent text-xl outline-none placeholder:text-bata-suave"
+            className="h-15 min-w-0 flex-1 bg-transparent text-lg outline-none md:text-xl placeholder:text-bata-suave"
             value={text}
             maxLength={120}
             autoComplete="off"
@@ -473,7 +474,7 @@ export function VentaScreen({
           <div className="max-h-72 shrink-0 overflow-auto rounded-2xl border border-probeta bg-panel">
             <ErrorText error={results.error} />
             {results.data?.length === 0 && <p className="p-4 text-bata-suave">Sin resultados.</p>}
-            {results.isPending && <p className="p-4 text-bata-suave">Cargando…</p>}
+            {results.isPending && <p className="p-4 text-bata-suave">Buscando…</p>}
             {results.data?.map((producto, index) => (
               <button
                 key={producto.id}
@@ -561,7 +562,7 @@ export function VentaScreen({
               <li
                 key={item.productoId}
                 ref={item === selected ? selectedRef : undefined}
-                className={`flex flex-wrap items-center gap-x-4 gap-y-2 py-3 pr-3 pl-4 lg:pl-5 ${item === selected ? 'bg-panel-alto' : ''}`}
+                className={`flex flex-wrap items-center gap-x-4 gap-y-2 py-3 pr-3 pl-4 max-md:scroll-mb-20 lg:pl-5 ${item === selected ? 'bg-panel-alto' : ''}`}
                 onClick={() => setCart((current) => ({ ...current, selectedId: item.productoId }))}
               >
                 <div className="min-w-40 flex-1">
@@ -631,9 +632,22 @@ export function VentaScreen({
             Cancelar la venta <Kbd>Esc</Kbd>
           </Button>
         </div>
+        {/* En el celular el cobro queda debajo de la lista: esto lo deja siempre a un toque. */}
+        {cart.items.length > 0 && (
+          <div className="sticky bottom-0 z-10 -mx-4 mt-auto -mb-4 flex items-center justify-between gap-3 border-t border-linea bg-menu px-4 py-2.5 md:hidden">
+            <span className="font-mono text-xl font-bold">{formatPesos(sale.totalCents)}</span>
+            <Button
+              variant="secondary"
+              onClick={() => cobroRef.current?.scrollIntoView({ block: 'start' })}
+            >
+              Ir al cobro
+            </Button>
+          </div>
+        )}
       </section>
 
       <section
+        ref={cobroRef}
         aria-label="Cobro"
         className="flex min-w-0 flex-1 flex-col gap-3 bg-panel p-4 xl:gap-4 md:overflow-y-auto lg:p-5"
       >

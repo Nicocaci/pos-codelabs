@@ -33,12 +33,46 @@ describe('Catálogo en el panel', () => {
         json({ items: [coca], total: 1, pageSize: 50 }),
     });
     renderApp('/admin/productos');
-    expect(await screen.findByText('No hay productos para mostrar.')).toBeInTheDocument();
+    expect(await screen.findByText(/^No hay productos activos\./)).toBeInTheDocument();
     expect(screen.getByText('0 activos')).toBeInTheDocument();
     type('Buscar', 'coca');
     expect(await screen.findByRole('link', { name: /Coca/ })).toBeInTheDocument();
     expect(screen.getByText('1 activo con estos filtros')).toBeInTheDocument();
     expect(screen.getByText('-2,5')).toBeInTheDocument();
+  });
+
+  it('si nada coincide con la búsqueda, deja quitar los filtros', async () => {
+    mockApi({
+      ...base,
+      'GET /productos?estado=activos&page=1': () => json({ items: [coca], total: 1, pageSize: 50 }),
+      'GET /productos?q=zzz&estado=activos&page=1': () =>
+        json({ items: [], total: 0, pageSize: 50 }),
+    });
+    renderApp('/admin/productos');
+    await screen.findByRole('link', { name: /Coca/ });
+    type('Buscar', 'zzz');
+    expect(await screen.findByText('No hay productos para mostrar.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar los filtros' }));
+    expect(await screen.findByRole('link', { name: /Coca/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Buscar')).toHaveValue('');
+  });
+
+  it('si no se pudo cargar la lista, deja reintentar sin recargar la página', async () => {
+    let isDown = true;
+    mockApi({
+      ...base,
+      'GET /productos?estado=activos&page=1': () =>
+        isDown ? json({}, 500) : json({ items: [coca], total: 1, pageSize: 50 }),
+    });
+    renderApp('/admin/productos');
+    expect(
+      await screen.findByText('Algo salió mal. Probá de nuevo en un momento.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^No hay productos/)).toBeNull();
+    isDown = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('link', { name: /Coca/ })).toBeInTheDocument();
+    expect(screen.queryByText('Algo salió mal. Probá de nuevo en un momento.')).toBeNull();
   });
 
   it('pagina de a 50 y dice qué parte de la lista se ve', async () => {

@@ -13,10 +13,11 @@ import {
 } from '@codelabs-pos/shared';
 import { useNavigate, useParams } from 'react-router';
 import { useSession } from '../../auth/session';
-import { Block, NARROW, Pending, WIDE } from '../../components/Block';
+import { Block, NARROW, WIDE } from '../../components/Block';
 import { DataTable } from '../../components/DataTable';
 import { GroupSelect } from '../../components/GroupSelect';
 import { PageHeader } from '../../components/PageHeader';
+import { Pending } from '../../components/States';
 import { Button, ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson, postJson, sendJson } from '../../lib/api';
 import { formatIva, useProveedores, useRubros } from '../../lib/catalogo';

@@ -13,7 +13,8 @@ import {
 } from '@codelabs-pos/shared';
 import { Link } from 'react-router';
 import { useSession } from '../../auth/session';
-import { Block, NARROW, Pending, WIDE } from '../../components/Block';
+import { Block, NARROW, WIDE } from '../../components/Block';
+import { Pending } from '../../components/States';
 import { Icon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
 import { FacturadasStat, Stat, Totals } from '../../components/Totals';
@@ -384,7 +385,7 @@ export function InicioPage() {
           </label>
         )}
       </PageHeader>
-      <ErrorText error={sucursales.error} />
+      {hoy.data && <ErrorText error={sucursales.error} />}
       <ParaRevisar filter={new URLSearchParams(filter).toString()} />
       {productos.data?.total === 0 && <SinProductos />}
 

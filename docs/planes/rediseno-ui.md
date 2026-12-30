@@ -163,8 +163,18 @@ Aprobadas por Nico el 30/12/2026, junto con el plan de la etapa 1.
 
 ### Celular (etapa 6)
 
-- La tabla "Por cajero" de Reportes se desplaza hacia el costado en 390 px: falta una versión que entre completa.
-- En la caja, el encabezado ocupa cuatro renglones y hay que bajar para llegar al total y a "Cobrar".
+- Arriba de cada pantalla del panel se ve el comercio, la sucursal y la inicial de quien entró.
+- La tabla "Por cajero" muestra cada cajero como una ficha, con todos sus datos y sin desplazarse hacia el costado.
+- En la caja, las acciones del encabezado se abren con un botón. "Volver a vender" queda siempre a la vista.
+- El cobro sigue debajo de la lista, pero una barra fija muestra el total y "Ir al cobro". No cobra directo, para que siempre se vea antes el medio de pago.
+- Los atajos de teclado no se muestran en pantallas angostas. Siguen andando.
+
+### Estados vacíos, de carga y de error (etapa 6)
+
+- Están en `components/States.tsx`: `Pending` (carga y error) y `Empty` (sin datos).
+- Si algo no se pudo cargar, "Reintentar" repite todos los pedidos que fallaron en esa pantalla, sin recargar la página.
+- Productos ofrece "Quitar los filtros" si la búsqueda no encuentra nada.
+- Si una pantalla falla al dibujarse, aparece un aviso en español con "Volver a cargar" (`routes/ErrorPage.tsx`).
 
 ### Técnicas
 
@@ -181,4 +191,4 @@ Una rama (`feat/rediseno-ui`), al menos un commit por etapa. Al terminar cada un
 - [x] 3. Productos, Editar producto y Reportes
 - [x] 4. Resto del panel y pantalla de ingreso
 - [x] 5. Caja
-- [ ] 6. Celular, estados vacíos, de carga y de error, y revisión final
+- [x] 6. Celular, estados vacíos, de carga y de error, y revisión final

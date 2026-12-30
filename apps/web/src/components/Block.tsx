@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { ErrorText } from './ui';
 
 /** Anchos de dos bloques en una fila: si no entran, quedan uno abajo del otro. */
 export const WIDE = 'flex-[3_1_26rem]';
@@ -29,9 +28,4 @@ export function Block({
       {children}
     </section>
   );
-}
-
-/** Lo que muestra un bloque mientras no tiene datos. */
-export function Pending({ error }: { error: Error | null }) {
-  return error ? <ErrorText error={error} /> : <p className="text-bata-suave">Cargando…</p>;
 }

@@ -6,7 +6,8 @@ import { useSession } from '../../auth/session';
 import { GroupSelect } from '../../components/GroupSelect';
 import { Pager } from '../../components/Pager';
 import { PageHeader } from '../../components/PageHeader';
-import { ErrorText, LinkButton, SearchField, SelectField } from '../../components/ui';
+import { Empty, Pending } from '../../components/States';
+import { Button, ErrorText, LinkButton, SearchField, SelectField } from '../../components/ui';
 import { getJson } from '../../lib/api';
 import { useProveedores, useRubros } from '../../lib/catalogo';
 import { plural } from '../../lib/forms';
@@ -110,10 +111,31 @@ export function ProductosPage() {
           <option value="inactivos">Desactivados</option>
         </SelectField>
       </div>
-      <ErrorText error={productos.error ?? rubros.error ?? proveedores.error} />
-      {productos.isPending && <p className="text-bata-suave">Cargando…</p>}
+      {productos.data ? (
+        <ErrorText error={productos.error ?? rubros.error ?? proveedores.error} />
+      ) : (
+        <Pending error={productos.error} />
+      )}
       {productos.data && total === 0 && (
-        <p className="text-bata-suave">No hay productos para mostrar.</p>
+        <Empty
+          action={
+            isFiltered && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setText('');
+                  filter({ q: '', rubroId: '', proveedorId: '' });
+                }}
+              >
+                Quitar los filtros
+              </Button>
+            )
+          }
+        >
+          {isFiltered || filters.estado !== 'activos'
+            ? 'No hay productos para mostrar.'
+            : 'No hay productos activos. Cargá uno nuevo o importá tu lista desde un Excel.'}
+        </Empty>
       )}
       {items.length > 0 && (
         <>

@@ -1,10 +1,11 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import type { PosStatus, TurnoSummary, Venta } from '@codelabs-pos/shared';
 import { canUseAdmin, useSession } from '../auth/session';
-import { Logo } from '../components/icons';
+import { Icon, Logo } from '../components/icons';
 import { LogoutButton } from '../components/LogoutButton';
 import { PinSwitch } from '../components/PinSwitch';
-import { Button, ErrorText, LinkButton } from '../components/ui';
+import { Pending } from '../components/States';
+import { Button, LinkButton } from '../components/ui';
 import { relativeMoment } from '../lib/dates';
 import { useHotkeys } from '../pos/hotkeys';
 import { Movimientos } from '../pos/Movimientos';
@@ -30,9 +31,15 @@ function Terminal() {
   const [toPrint, setToPrint] = useState<ReactNode>(null);
   const endPrint = useCallback(() => setToPrint(null), []);
   const printVenta = (venta: Venta) => setToPrint(<Ticket venta={venta} />);
+  // En el celular las acciones están plegadas: así la venta empieza arriba de todo.
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const goTo = (next: View) => {
+    setIsMenuOpen(false);
+    setView(next);
+  };
   const openSale = (withProducts = false) => {
     setStartsBrowsing(withProducts);
-    setView('venta');
+    goTo('venta');
   };
   const status = query.data;
   const isOpen = Boolean(status?.turno) && !closed;
@@ -52,12 +59,7 @@ function Terminal() {
         />
       );
     }
-    if (!status)
-      return query.error ? (
-        <ErrorText error={query.error} />
-      ) : (
-        <p className="text-bata-suave">Cargando…</p>
-      );
+    if (!status) return <Pending error={query.error} />;
     if (view === 'caja' || !status.caja) {
       return (
         <ElegirCaja
@@ -112,8 +114,8 @@ function Terminal() {
   return (
     // Desde tablet, la caja ocupa justo la ventana y se desplaza cada parte por su lado.
     <div className="flex min-h-dvh flex-col md:h-dvh">
-      <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 border-b border-linea bg-menu px-4 py-2.5 lg:px-6">
-        <div className="flex min-w-0 items-center gap-3.5">
+      <header className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b md:justify-between md:gap-x-5 border-linea bg-menu px-4 py-2.5 lg:px-6">
+        <div className="flex min-w-0 items-center gap-3.5 max-md:flex-1">
           <Logo className="size-7.5" />
           <div className="min-w-0">
             <h1 className="text-lg leading-tight font-bold">{status?.caja?.name ?? 'Caja'}</h1>
@@ -123,27 +125,45 @@ function Terminal() {
             </p>
           </div>
         </div>
-        <nav aria-label="Caja" className="flex flex-wrap items-center gap-1 text-cuerpo">
-          {view !== 'venta' && !closed && (
-            <Button variant="secondary" onClick={() => openSale()}>
-              Volver a vender
-            </Button>
-          )}
+        {view !== 'venta' && !closed && (
+          <Button
+            variant="secondary"
+            className="text-cuerpo max-md:px-3! md:ml-auto"
+            onClick={() => openSale()}
+          >
+            Volver a vender
+          </Button>
+        )}
+        <Button
+          variant="secondary"
+          className="px-3! md:hidden"
+          aria-label="Opciones de la caja"
+          aria-expanded={isMenuOpen}
+          aria-controls="opciones-caja"
+          onClick={() => setIsMenuOpen(!isMenuOpen)}
+        >
+          <Icon name="mas" className="size-6" />
+        </Button>
+        <nav
+          id="opciones-caja"
+          aria-label="Caja"
+          className={`flex items-center gap-1 text-cuerpo max-md:w-full max-md:flex-col max-md:items-stretch max-md:py-2 md:flex-wrap ${isMenuOpen ? '' : 'max-md:hidden'}`}
+        >
           {isSelling && (
             <>
-              <Button variant="ghost" className="px-3!" onClick={() => setView('ventas')}>
+              <Button variant="ghost" className="px-3!" onClick={() => goTo('ventas')}>
                 Ventas del turno
               </Button>
-              <Button variant="ghost" className="px-3!" onClick={() => setView('movimientos')}>
+              <Button variant="ghost" className="px-3!" onClick={() => goTo('movimientos')}>
                 Ingresos y retiros
               </Button>
-              <Button variant="ghost" className="px-3!" onClick={() => setView('cierre')}>
+              <Button variant="ghost" className="px-3!" onClick={() => goTo('cierre')}>
                 Cerrar caja
               </Button>
             </>
           )}
           {view === 'venta' && !closed && canChangeCaja && (
-            <Button variant="ghost" className="px-3!" onClick={() => setView('caja')}>
+            <Button variant="ghost" className="px-3!" onClick={() => goTo('caja')}>
               Cambiar caja
             </Button>
           )}
@@ -160,7 +180,7 @@ function Terminal() {
           <button
             type="button"
             className="min-h-12 rounded-control bg-probeta px-4 font-semibold hover:brightness-110"
-            onClick={() => setView('pin')}
+            onClick={() => goTo('pin')}
           >
             {session.user.name}, cambiar cajero
           </button>

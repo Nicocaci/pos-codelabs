@@ -32,7 +32,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-full flex-col items-center justify-center gap-4 p-6">
       {status === 'loading' ? (
-        <p>Cargando…</p>
+        <p className="text-bata-suave">Cargando…</p>
       ) : (
         <>
           <p role="alert">No se pudo conectar con el servidor.</p>

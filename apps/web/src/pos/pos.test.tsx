@@ -238,7 +238,8 @@ describe('Pantalla de venta', () => {
     press('F8');
     type('Valor', '10');
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
-    expect(await screen.findByText('$ 1.215')).toBeInTheDocument();
+    const cobro = within(screen.getByRole('region', { name: 'Cobro' }));
+    expect(await cobro.findByText('$ 1.215')).toBeInTheDocument();
 
     press('Escape');
     expect(screen.getByText('¿Cancelar esta venta?')).toBeInTheDocument();

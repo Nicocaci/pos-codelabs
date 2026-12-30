@@ -11,8 +11,9 @@ import {
 } from '@codelabs-pos/shared';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useSession } from '../../auth/session';
-import { Block, NARROW, Pending, WIDE } from '../../components/Block';
+import { Block, NARROW, WIDE } from '../../components/Block';
 import { PageHeader } from '../../components/PageHeader';
+import { Pending } from '../../components/States';
 import { Badge, Button, Card, ErrorText, Field, SelectField, Warning } from '../../components/ui';
 import { getJson, sendJson } from '../../lib/api';
 import { readForm } from '../../lib/forms';

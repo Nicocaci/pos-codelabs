@@ -8,6 +8,7 @@ import {
   type CreateCashMovement,
 } from '@codelabs-pos/shared';
 import { useSession } from '../auth/session';
+import { Empty, Pending } from '../components/States';
 import { Button, Card, ChoiceButton, ErrorText, Field } from '../components/ui';
 import { ApiError, getJson, sendJson } from '../lib/api';
 import { formatDate, parseMoney, readForm } from '../lib/forms';
@@ -234,11 +235,12 @@ export function Movimientos({
       </Card>
       <div className="space-y-3">
         <h2 className="text-xl font-bold">Movimientos de este turno</h2>
-        {movements.isPending && <p className="text-bata-suave">Cargando…</p>}
-        <ErrorText error={movements.error} />
-        {movements.data?.length === 0 && (
-          <p className="text-bata-suave">Todavía no hay ingresos ni retiros.</p>
+        {movements.data ? (
+          <ErrorText error={movements.error} />
+        ) : (
+          <Pending error={movements.error} />
         )}
+        {movements.data?.length === 0 && <Empty>Todavía no hay ingresos ni retiros.</Empty>}
         {movements.data && movements.data.length > 0 && (
           <ul className="divide-y divide-linea rounded-2xl bg-panel">
             {movements.data.map((movement) => (

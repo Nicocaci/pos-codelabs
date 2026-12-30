@@ -7,8 +7,9 @@ import {
   type CierreDetail,
 } from '@codelabs-pos/shared';
 import { useParams } from 'react-router';
-import { Block, NARROW, Pending, WIDE } from '../../components/Block';
+import { Block, NARROW, WIDE } from '../../components/Block';
 import { PageHeader } from '../../components/PageHeader';
+import { Pending } from '../../components/States';
 import { Stat, Totals } from '../../components/Totals';
 import { Button, ErrorText } from '../../components/ui';
 import { getJson } from '../../lib/api';

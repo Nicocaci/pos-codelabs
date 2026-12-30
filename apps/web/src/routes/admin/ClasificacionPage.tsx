@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { ProveedorSchema, RubroSchema, type Proveedor, type Rubro } from '@codelabs-pos/shared';
-import { Block, Pending } from '../../components/Block';
+import { Block } from '../../components/Block';
 import {
   ListActions,
   ListCell,
@@ -11,6 +11,7 @@ import {
   ListTable,
 } from '../../components/ListTable';
 import { PageHeader } from '../../components/PageHeader';
+import { Empty, Pending } from '../../components/States';
 import { Badge, Button, ErrorText, Field } from '../../components/ui';
 import { sendJson } from '../../lib/api';
 import { useProveedores, useRubros } from '../../lib/catalogo';
@@ -138,7 +139,7 @@ function ClasificacionPage({
       )}
       {!query.data && <Pending error={query.error} />}
       {query.data?.length === 0 && editing !== 'new' && (
-        <p className="text-bata-suave">Todavía no cargaste ningún {singular}.</p>
+        <Empty>Todavía no cargaste ningún {singular}.</Empty>
       )}
       {items.length > 0 && (
         <ListTable label={title} columns={columns}>

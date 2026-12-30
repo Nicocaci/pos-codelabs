@@ -4,6 +4,7 @@ import { PinUserSchema, SessionInfoSchema, type PinUser } from '@codelabs-pos/sh
 import { useSessionContext } from '../auth/session';
 import { getJson, sendJson } from '../lib/api';
 import { Icon } from './icons';
+import { Pending } from './States';
 import { Button, Card, ErrorText } from './ui';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -93,8 +94,7 @@ export function PinSwitch({ onClose }: { onClose: () => void }) {
       ) : (
         <div className="space-y-4">
           <h2 className="text-xl font-bold">¿Quién atiende?</h2>
-          <ErrorText error={users.error} />
-          {users.isPending && <p className="text-bata-suave">Cargando…</p>}
+          {!users.data && <Pending error={users.error} />}
           {users.data?.length === 0 && (
             <p>Todavía no hay empleados con PIN. Cargalos desde el panel.</p>
           )}

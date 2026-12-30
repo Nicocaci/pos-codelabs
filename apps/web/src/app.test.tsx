@@ -1,6 +1,8 @@
 import type { SessionInfo } from '@codelabs-pos/shared';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { routes } from './router';
 import { auth, id, json, mockApi, owner, renderApp, type Handler } from './test-utils';
 
 const carla = { id: id(4), name: 'Carla', role: 'CAJERO' } as const;
@@ -72,6 +74,20 @@ describe('App', () => {
     expect(
       await screen.findByRole('button', { name: 'Carla, cambiar cajero' }),
     ).toBeInTheDocument();
+  });
+
+  it('si una pantalla falla al dibujarse, avisa en español y deja volver a cargar', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const Broken = () => {
+      throw new Error('boom');
+    };
+    const withBroken = [
+      { errorElement: routes[0]?.errorElement, children: [{ path: '/', element: <Broken /> }] },
+    ];
+    render(<RouterProvider router={createMemoryRouter(withBroken)} />);
+    expect(screen.getByRole('heading', { name: 'Algo salió mal' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Volver a cargar' })).toBeInTheDocument();
+    vi.mocked(console.error).mockRestore();
   });
 
   it('renueva el token vencido una sola vez y repite el pedido', async () => {

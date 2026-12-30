@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { keepPreviousData } from '@tanstack/react-query';
 import { formatQuantity } from '@codelabs-pos/shared';
 import { Link } from 'react-router';
-import { Block, Pending } from '../../components/Block';
+import { Block } from '../../components/Block';
 import { DataTable } from '../../components/DataTable';
 import { Pager } from '../../components/Pager';
+import { Pending } from '../../components/States';
 import { ErrorText } from '../../components/ui';
 import { useStockNegativo } from '../../lib/reportes';
 

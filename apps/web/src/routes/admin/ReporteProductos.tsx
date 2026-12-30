@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { formatARS, formatQuantity, ReporteProductosSchema } from '@codelabs-pos/shared';
-import { Block, Pending } from '../../components/Block';
+import { Block } from '../../components/Block';
 import { DataTable } from '../../components/DataTable';
 import { Pager } from '../../components/Pager';
+import { Empty, Pending } from '../../components/States';
 import { ErrorText, SearchField } from '../../components/ui';
 import { getJson } from '../../lib/api';
 
@@ -26,7 +27,7 @@ export function ReporteProductos({ query }: { query: string }) {
   });
   const { items, total, pageSize, totals } = reporte.data ?? {};
   if (!q && page === 1 && total === 0) {
-    return <p className="text-bata-suave">No hubo ventas en este período.</p>;
+    return <Empty>No hubo ventas en este período.</Empty>;
   }
   return (
     <Block title="Por producto">

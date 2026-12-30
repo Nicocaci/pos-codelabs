@@ -6,7 +6,8 @@ import {
   PagoParaResolverSchema,
   type PagoParaResolver,
 } from '@codelabs-pos/shared';
-import { Block, Pending } from '../../components/Block';
+import { Block } from '../../components/Block';
+import { Pending } from '../../components/States';
 import { Button, ErrorText, Field } from '../../components/ui';
 import { sendJson } from '../../lib/api';
 import { formatDate, readForm } from '../../lib/forms';

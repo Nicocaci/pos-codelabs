@@ -13,10 +13,10 @@ import {
 } from '@codelabs-pos/shared';
 import { Link } from 'react-router';
 import { useSession } from '../../auth/session';
-import { Pending } from '../../components/Block';
 import { CustomerFields } from '../../components/CustomerFields';
 import { ListActions, ListCell, ListName, ListRow, ListTable } from '../../components/ListTable';
 import { PageHeader } from '../../components/PageHeader';
+import { Empty, Pending } from '../../components/States';
 import { Badge, Button, ErrorText, LinkButton, SelectField, Warning } from '../../components/ui';
 import { getJson, postJson } from '../../lib/api';
 import { NO_CUSTOMER, readCustomer, type CustomerInput } from '../../lib/customer';
@@ -235,9 +235,7 @@ export function FacturasPage() {
         </SelectField>
       </div>
       {facturas.data ? <ErrorText error={facturas.error} /> : <Pending error={facturas.error} />}
-      {facturas.data && items.length === 0 && (
-        <p className="text-bata-suave">No hay comprobantes para mostrar.</p>
-      )}
+      {facturas.data && items.length === 0 && <Empty>No hay comprobantes para mostrar.</Empty>}
       {items.length > 0 && (
         <ListTable
           label="Comprobantes"

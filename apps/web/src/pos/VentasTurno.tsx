@@ -9,6 +9,7 @@ import {
   type VentaSummary,
 } from '@codelabs-pos/shared';
 import { useSession } from '../auth/session';
+import { Empty, Pending } from '../components/States';
 import { Button, ErrorText, Field } from '../components/ui';
 import { getJson, sendJson } from '../lib/api';
 import { formatDate, readForm } from '../lib/forms';
@@ -143,11 +144,8 @@ export function VentasTurno({
           Para anular una venta, un encargado tiene que entrar con su PIN en «Cambiar cajero».
         </p>
       )}
-      {ventas.isPending && <p className="text-bata-suave">Cargando…</p>}
-      <ErrorText error={ventas.error} />
-      {ventas.data && items.length === 0 && (
-        <p className="text-bata-suave">Todavía no hay ventas en este turno.</p>
-      )}
+      {ventas.data ? <ErrorText error={ventas.error} /> : <Pending error={ventas.error} />}
+      {ventas.data && items.length === 0 && <Empty>Todavía no hay ventas en este turno.</Empty>}
       {items.length > 0 && (
         <ul className="divide-y divide-linea rounded-2xl bg-panel">
           {items.map((venta) => (

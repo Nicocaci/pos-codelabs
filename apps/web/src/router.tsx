@@ -17,11 +17,12 @@ import { ProductoPage } from './routes/admin/ProductoPage';
 import { ProductosPage } from './routes/admin/ProductosPage';
 import { ReportesPage } from './routes/admin/ReportesPage';
 import { SucursalesPage } from './routes/admin/SucursalesPage';
+import { ErrorPage } from './routes/ErrorPage';
 import { HealthPage } from './routes/HealthPage';
 import { LoginPage } from './routes/LoginPage';
 import { PosPage } from './routes/PosPage';
 
-export const routes: RouteObject[] = [
+const pages: RouteObject[] = [
   { path: '/', element: <HomeRedirect /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/estado', element: <HealthPage /> },
@@ -57,5 +58,7 @@ export const routes: RouteObject[] = [
   },
   { path: '*', element: <Navigate to="/" replace /> },
 ];
+
+export const routes: RouteObject[] = [{ errorElement: <ErrorPage />, children: pages }];
 
 export const createRouter = () => createBrowserRouter(routes);

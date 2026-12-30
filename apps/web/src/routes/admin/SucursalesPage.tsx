@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SucursalSchema, type Sucursal } from '@codelabs-pos/shared';
 import { useSession } from '../../auth/session';
-import { Block, Pending } from '../../components/Block';
+import { Block } from '../../components/Block';
 import {
   ListActions,
   ListCell,
@@ -12,6 +12,7 @@ import {
   ListTable,
 } from '../../components/ListTable';
 import { PageHeader } from '../../components/PageHeader';
+import { Pending } from '../../components/States';
 import { Badge, Button, ErrorText, Field } from '../../components/ui';
 import { getJson, sendJson } from '../../lib/api';
 import { countText, readForm } from '../../lib/forms';

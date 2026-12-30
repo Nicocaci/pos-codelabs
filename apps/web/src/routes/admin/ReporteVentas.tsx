@@ -1,7 +1,8 @@
 import { dayOf, formatARS, type ReporteVentas as Reporte } from '@codelabs-pos/shared';
 import { Link } from 'react-router';
-import { Block, NARROW, Pending, WIDE } from '../../components/Block';
+import { Block, NARROW, WIDE } from '../../components/Block';
 import { DataTable } from '../../components/DataTable';
+import { Empty, Pending } from '../../components/States';
 import { FacturadasStat, Stat, Totals } from '../../components/Totals';
 import { shortDay } from '../../lib/dates';
 import { formatDay, plural } from '../../lib/forms';
@@ -84,7 +85,7 @@ export function ReporteVentas({ query }: { query: string }) {
   if (!reporte.data) return <Pending error={reporte.error} />;
   const { resumen, facturas, dias, medios, cajeros } = reporte.data;
   if (resumen.salesCount === 0 && resumen.voidedCount === 0) {
-    return <p className="text-bata-suave">No hubo ventas en este período.</p>;
+    return <Empty>No hubo ventas en este período.</Empty>;
   }
   return (
     <>
@@ -106,6 +107,7 @@ export function ReporteVentas({ query }: { query: string }) {
       </div>
       <Block title="Por cajero">
         <DataTable
+          isStacked
           label="Ventas por cajero"
           columns={[
             { label: 'Cajero' },

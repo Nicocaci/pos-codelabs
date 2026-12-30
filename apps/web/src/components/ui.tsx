@@ -157,7 +157,10 @@ export function Kbd({
   children: string;
 }) {
   return (
-    <kbd aria-hidden className={`rounded-md px-1.5 py-0.5 font-mono text-xs ${className}`}>
+    <kbd
+      aria-hidden
+      className={`rounded-md px-1.5 py-0.5 font-mono text-xs max-md:hidden ${className}`}
+    >
       {children}
     </kbd>
   );

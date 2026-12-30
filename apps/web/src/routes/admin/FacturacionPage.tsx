@@ -12,8 +12,9 @@ import {
 } from '@codelabs-pos/shared';
 import { Link, Navigate } from 'react-router';
 import { useSession } from '../../auth/session';
-import { Block, Pending } from '../../components/Block';
+import { Block } from '../../components/Block';
 import { PageHeader } from '../../components/PageHeader';
+import { Pending } from '../../components/States';
 import { Button, ErrorText, Field, SelectField, Warning } from '../../components/ui';
 import { getJson, sendJson } from '../../lib/api';
 import { formatDate, readForm } from '../../lib/forms';

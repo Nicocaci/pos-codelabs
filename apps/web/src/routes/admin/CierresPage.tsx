@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { useSession } from '../../auth/session';
 import { ListCell, ListName, ListRow, ListTable } from '../../components/ListTable';
 import { PageHeader } from '../../components/PageHeader';
+import { Empty, Pending } from '../../components/States';
 import { Button, ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson } from '../../lib/api';
 import { formatDate } from '../../lib/forms';
@@ -86,11 +87,12 @@ export function CierresPage() {
           </SelectField>
         )}
       </div>
-      <ErrorText error={cierres.error ?? cajas.error} />
-      {cierres.isPending && <p className="text-bata-suave">Cargando…</p>}
-      {cierres.data && items.length === 0 && (
-        <p className="text-bata-suave">No hay cierres para mostrar.</p>
+      {cierres.data ? (
+        <ErrorText error={cierres.error ?? cajas.error} />
+      ) : (
+        <Pending error={cierres.error} />
       )}
+      {cierres.data && items.length === 0 && <Empty>No hay cierres para mostrar.</Empty>}
       {items.length > 0 && (
         <ListTable
           label="Cierres de caja"

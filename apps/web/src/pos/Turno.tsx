@@ -11,6 +11,7 @@ import {
   type TurnoSummary,
 } from '@codelabs-pos/shared';
 import { useSession, useSessionContext } from '../auth/session';
+import { Pending } from '../components/States';
 import { Button, Card, ChoiceButton, ErrorText, Field, SelectField } from '../components/ui';
 import { getJson, sendJson } from '../lib/api';
 import { parseMoney, readForm } from '../lib/forms';
@@ -218,8 +219,7 @@ export function CerrarCaja({ onClosed }: { onClosed: (turno: TurnoSummary) => vo
   return (
     <Card>
       <h2 className="mb-4 text-xl font-bold">Contar y cerrar la caja</h2>
-      {turno.isPending && <p className="text-bata-suave">Cargando…</p>}
-      <ErrorText error={turno.error} />
+      {turno.data ? <ErrorText error={turno.error} /> : <Pending error={turno.error} />}
       {turno.data && (
         <div className="grid items-start gap-8 lg:grid-cols-[1fr_24rem]">
           <CountForm
