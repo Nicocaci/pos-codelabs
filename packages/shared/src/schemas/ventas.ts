@@ -33,6 +33,8 @@ export const CajaSchema = z.object({
   isActive: z.boolean(),
   sucursal: RefSchema,
   isOpen: z.boolean(),
+  /** null si está cerrada, o si es de una sucursal que el encargado no tiene asignada. */
+  openTurno: z.object({ openedAt: z.iso.datetime(), openedByName: z.string() }).nullable(),
 });
 export type Caja = z.infer<typeof CajaSchema>;
 export const CreateCajaSchema = z.object({ sucursalId: IdSchema, name: NameSchema });

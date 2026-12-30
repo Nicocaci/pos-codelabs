@@ -32,8 +32,8 @@ export class VentasController {
 
   @Roles('DUENO', 'ENCARGADO')
   @Get('cajas')
-  listCajas(): Promise<Caja[]> {
-    return this.cajas.list();
+  listCajas(@CurrentSession() session: ActiveSession): Promise<Caja[]> {
+    return this.cajas.list(session);
   }
 
   @Roles('DUENO')

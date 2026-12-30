@@ -15,12 +15,25 @@ const DUPLICATED_NAME = 'Esa sucursal ya tiene una caja con ese nombre.';
 
 const include = {
   sucursal: { select: { id: true, name: true } },
-  turnos: { where: { closedAt: null }, select: { id: true } },
+  turnos: {
+    where: { closedAt: null },
+    select: { openedAt: true, openedBy: { select: { name: true } } },
+  },
 } satisfies Prisma.CajaInclude;
 
 function toCaja(row: Prisma.CajaGetPayload<{ include: typeof include }>): Caja {
   const { id, name, isActive, sucursal, turnos } = row;
-  return { id, name, isActive, sucursal, isOpen: turnos.length > 0 };
+  const [turno] = turnos;
+  return {
+    id,
+    name,
+    isActive,
+    sucursal,
+    isOpen: turno !== undefined,
+    openTurno: turno
+      ? { openedAt: turno.openedAt.toISOString(), openedByName: turno.openedBy.name }
+      : null,
+  };
 }
 
 /** Tope de descuento de quien atiende, en porcentaje. null: sin tope. */
@@ -36,12 +49,16 @@ export class CajasService {
     private readonly comprobantes: ComprobantesService,
   ) {}
 
-  async list(): Promise<Caja[]> {
+  /** Un encargado con sucursal asignada no ve quién atiende en las otras. */
+  async list({ currentUser }: ActiveSession): Promise<Caja[]> {
     const rows = await this.tenant.db.caja.findMany({
       include,
       orderBy: [{ sucursal: { name: 'asc' } }, { name: 'asc' }],
     });
-    return rows.map(toCaja);
+    const own = currentUser.sucursalId;
+    return rows
+      .map(toCaja)
+      .map((caja) => (own && caja.sucursal.id !== own ? { ...caja, openTurno: null } : caja));
   }
 
   async create({ comercioId }: ActiveSession, input: CreateCaja): Promise<Caja> {

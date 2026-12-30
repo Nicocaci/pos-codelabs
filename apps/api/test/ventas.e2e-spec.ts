@@ -139,6 +139,7 @@ describe('Ventas y caja (e2e)', () => {
 
       const cajas = (await call(dueno, 'get', '/cajas').expect(200)).body as Caja[];
       expect(cajas.map(({ id }) => id)).not.toContain(caja?.id);
+      expect(cajas.map(({ openTurno }) => openTurno)).toEqual([null]);
       await call(dueno, 'patch', `/cajas/${caja?.id}`, { name: 'X' }).expect(404);
       await call(dueno, 'post', '/pos/caja', { cajaId: caja?.id }).expect(404);
       await call(dueno, 'post', '/cajas', { sucursalId: b.sucursal.id, name: 'X' }).expect(404);
@@ -198,6 +199,39 @@ describe('Ventas y caja (e2e)', () => {
       await call(dueno, 'patch', `/cajas/${caja2.id}`, { isActive: false }).expect(400);
       await call(dueno, 'patch', `/cajas/${caja1?.id}`, { isActive: false }).expect(200);
       expect((await status(encargado)).caja?.id).toBe(caja2.id);
+    });
+
+    it('la lista de cajas dice quién abrió y desde cuándo, solo mientras está abierta', async () => {
+      const list = async (bearer = dueno) =>
+        (await call(bearer, 'get', '/cajas').expect(200)).body as Caja[];
+      expect(await list()).toMatchObject([{ isOpen: false, openTurno: null }]);
+
+      const { turno } = await open();
+      const openTurno = { openedAt: turno?.openedAt, openedByName: a.cajero.name };
+      expect(await list()).toMatchObject([{ isOpen: true, openTurno }]);
+      expect(await list(encargado)).toMatchObject([{ isOpen: true, openTurno }]);
+
+      await call(dueno, 'post', '/turnos/cerrar', {
+        turnoId: turno?.id,
+        countedCashCents: 500000,
+      }).expect(200);
+      expect(await list()).toMatchObject([{ isOpen: false, openTurno: null }]);
+    });
+
+    it('un encargado con sucursal asignada no ve quién abrió las cajas de otra', async () => {
+      const centro = await call(dueno, 'post', '/sucursales', { name: 'Centro' }).expect(201);
+      const assign = (sucursalId: string) =>
+        prisma.usuario.update({ where: { id: a.encargado.id }, data: { sucursalId } });
+      const casa = async () =>
+        ((await call(encargado, 'get', '/cajas').expect(200)).body as Caja[]).find(
+          ({ sucursal }) => sucursal.id === a.sucursal.id,
+        );
+      await open();
+
+      await assign((centro.body as { id: string }).id);
+      expect(await casa()).toMatchObject({ isOpen: true, openTurno: null });
+      await assign(a.sucursal.id);
+      expect(await casa()).toMatchObject({ openTurno: { openedByName: a.cajero.name } });
     });
 
     it('no deja la sucursal sin cajas ni la desactiva con una abierta', async () => {
