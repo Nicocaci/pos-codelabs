@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import {
   CajaSchema,
@@ -7,16 +7,16 @@ import {
   formatQuantity,
   ProductoPageSchema,
   ReporteProductosSchema,
-  ReporteVentasSchema,
-  StockNegativoSchema,
   SucursalSchema,
   type Caja,
   type ReporteVentas,
 } from '@codelabs-pos/shared';
 import { Link } from 'react-router';
 import { useSession } from '../../auth/session';
+import { Block, NARROW, Pending, WIDE } from '../../components/Block';
 import { Icon } from '../../components/icons';
 import { PageHeader } from '../../components/PageHeader';
+import { FacturadasStat, Stat, Totals } from '../../components/Totals';
 import { ErrorText, LinkButton } from '../../components/ui';
 import { getJson } from '../../lib/api';
 import { longDay, relativeMoment, shortDay } from '../../lib/dates';
@@ -24,6 +24,7 @@ import { useResumenFacturas } from '../../lib/facturacion';
 import { formatPesos, plural } from '../../lib/forms';
 import { medioName, usePagosParaResolver } from '../../lib/pagos';
 import { periodDays } from '../../lib/periods';
+import { useReporteVentas, useStockNegativo } from '../../lib/reportes';
 
 const REFRESH_MS = 60_000;
 const TOP_PRODUCTS = 4;
@@ -40,54 +41,10 @@ function useToday(): string {
   return today;
 }
 
-const useVentas = (query: string) =>
-  useQuery({
-    queryKey: ['reportes', 'ventas', query],
-    queryFn: () => getJson(`/reportes/ventas?${query}`, ReporteVentasSchema),
-    refetchInterval: REFRESH_MS,
-  });
-
-function Block({
-  title,
-  link,
-  className = '',
-  children,
-}: {
-  title: string;
-  link?: ReactNode;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      aria-label={title}
-      className={`flex min-w-0 flex-col gap-4.5 rounded-2xl bg-panel p-(--aire-bloque) ${className}`}
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 className="text-lg font-bold">{title}</h2>
-        {link}
-      </div>
-      {children}
-    </section>
-  );
-}
-const WIDE = 'flex-[3_1_26rem]';
-const NARROW = 'flex-[2_1_18.75rem]';
-
-/** Lo que muestra un bloque mientras no tiene datos. Un error no tapa los que ya se ven. */
-function Pending({ error }: { error: Error | null }) {
-  return error ? <ErrorText error={error} /> : <p className="text-bata-suave">Cargando…</p>;
-}
-
 function ParaRevisar({ filter }: { filter: string }) {
   const facturas = useResumenFacturas();
   const pagos = usePagosParaResolver();
-  const stock = useQuery({
-    queryKey: ['reportes', 'stock-negativo', filter, 1],
-    queryFn: () =>
-      getJson(`/reportes/stock-negativo?${filter && `${filter}&`}page=1`, StockNegativoSchema),
-    refetchInterval: REFRESH_MS,
-  });
+  const stock = useStockNegativo(filter, 1, { refetchInterval: REFRESH_MS });
   const rejected = facturas.data?.rejectedCount ?? 0;
   const pagosCount = pagos.data?.length ?? 0;
   const { items = [], total = 0 } = stock.data ?? {};
@@ -120,7 +77,7 @@ function ParaRevisar({ filter }: { filter: string }) {
   if (products > 0) {
     notices.push({
       text: `${plural(products, 'producto', 'productos')} con stock negativo.`,
-      to: '/admin/reportes',
+      to: '/admin/reportes?ver=stock-negativo',
       link: products === 1 ? 'Ver el producto' : 'Ver los productos',
     });
   }
@@ -174,18 +131,6 @@ function SinProductos() {
   );
 }
 
-function Stat({ label, value, children }: { label: string; value: string; children?: ReactNode }) {
-  return (
-    <div className="flex-[1_1_9.5rem] p-(--aire-bloque)">
-      <dt className="text-bata-suave">{label}</dt>
-      <dd className="font-mono text-[1.625rem] leading-relaxed font-medium whitespace-nowrap">
-        {value}
-      </dd>
-      {children}
-    </div>
-  );
-}
-
 function VentasDeHoy({
   data: { resumen, facturas },
   yesterdayCents,
@@ -194,23 +139,13 @@ function VentasDeHoy({
   yesterdayCents: number | undefined;
 }) {
   const { salesCount, totalCents, averageCents, voidedCount } = resumen;
-  const { rejectedCount, pendingCount, testCount, noneCount } = facturas;
-  const details = [
-    pendingCount > 0 && plural(pendingCount, 'pendiente', 'pendientes'),
-    testCount > 0 && `${testCount} de prueba`,
-    noneCount > 0 && `${noneCount} sin factura`,
-  ].filter((detail) => detail !== false);
   return (
-    <div className="@container">
-      <dl
-        aria-label="Ventas de hoy"
-        className="flex flex-wrap overflow-hidden rounded-2xl bg-panel text-sm"
-      >
-        <div className="grow-2 basis-full bg-panel-alto @min-[48rem]:basis-75 p-(--aire-bloque) text-cuerpo">
-          <dt className="text-bata-media">Vendido hoy</dt>
-          <dd className="font-mono text-[clamp(1.75rem,9vw,2.625rem)] leading-tight font-bold tracking-[-0.03em] whitespace-nowrap">
-            {formatPesos(totalCents)}
-          </dd>
+    <Totals
+      label="Ventas de hoy"
+      mainLabel="Vendido hoy"
+      mainValue={formatPesos(totalCents)}
+      mainDetail={
+        <>
           <dd className="mt-1 text-bata-media">
             Ayer:{' '}
             <span className="font-mono">
@@ -220,30 +155,19 @@ function VentasDeHoy({
           {salesCount === 0 && (
             <dd className="mt-1 text-bata-media">Todavía no hubo ventas hoy.</dd>
           )}
-        </div>
-        <Stat label="Ventas" value={String(salesCount)}>
-          {voidedCount > 0 && (
-            <dd className="text-bata-suave">{plural(voidedCount, 'anulada', 'anuladas')}</dd>
-          )}
-        </Stat>
-        <Stat
-          label="Ticket promedio"
-          value={averageCents === null ? '—' : formatPesos(averageCents)}
-        >
-          <dd className="text-bata-suave">Por venta</dd>
-        </Stat>
-        <Stat label="Facturadas" value={String(facturas.authorizedCount)}>
-          {rejectedCount > 0 && (
-            <dd className="text-alerta">{plural(rejectedCount, 'rechazada', 'rechazadas')}</dd>
-          )}
-          {details.map((detail) => (
-            <dd key={detail} className="text-bata-suave">
-              {detail}
-            </dd>
-          ))}
-        </Stat>
-      </dl>
-    </div>
+        </>
+      }
+    >
+      <Stat label="Ventas" value={String(salesCount)}>
+        {voidedCount > 0 && (
+          <dd className="text-bata-suave">{plural(voidedCount, 'anulada', 'anuladas')}</dd>
+        )}
+      </Stat>
+      <Stat label="Ticket promedio" value={averageCents === null ? '—' : formatPesos(averageCents)}>
+        <dd className="text-bata-suave">Por venta</dd>
+      </Stat>
+      <FacturadasStat facturas={facturas} />
+    </Totals>
   );
 }
 
@@ -428,8 +352,10 @@ export function InicioPage() {
   const queryOf = (days: { from: string; to: string }) =>
     new URLSearchParams({ ...days, ...filter }).toString();
   const todayQuery = queryOf({ from: today, to: today });
-  const hoy = useVentas(todayQuery);
-  const semana = useVentas(queryOf(periodDays('SEMANA', new Date(`${today}T15:00:00Z`))));
+  const hoy = useReporteVentas(todayQuery, { refetchInterval: REFRESH_MS });
+  const semana = useReporteVentas(queryOf(periodDays('SEMANA', new Date(`${today}T15:00:00Z`))), {
+    refetchInterval: REFRESH_MS,
+  });
   const dias = semana.data?.dias;
 
   // Solo se averigua si no hay ventas: el que vende ya tiene productos.

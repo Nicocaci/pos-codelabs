@@ -44,3 +44,19 @@ export function relativeMoment(iso: string, today = dayOf(new Date())): string {
         : `el ${day.slice(8)}/${day.slice(5, 7)}`;
   return `${name} a las ${timeFormat.format(new Date(iso))}`;
 }
+
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
+/** "Miércoles 30 de diciembre" o "Del jueves 24 al miércoles 30 de diciembre", con el año si no es el actual. */
+export function periodText(from: string, to: string, today: string): string {
+  const year = (day: string) => day.slice(0, 4);
+  const withYear = year(from) !== year(today) || year(to) !== year(today);
+  const end = `${longDay(to)}${withYear ? ` de ${year(to)}` : ''}`;
+  if (from === to) return end;
+  const start = lower(longDay(from));
+  const isSameMonth = from.slice(0, 7) === to.slice(0, 7);
+  const startText = isSameMonth
+    ? start.replace(/ de .*/, '')
+    : `${start}${year(from) !== year(to) ? ` de ${year(from)}` : ''}`;
+  return `Del ${startText} al ${lower(end)}`;
+}

@@ -12,17 +12,23 @@ export function Pager({
   total: number;
   onChange: (page: number) => void;
 }) {
-  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const last = Math.min(page * pageSize, total);
+  // Si la lista se achicó, la página puede haber quedado más allá del final.
+  const first = Math.min((page - 1) * pageSize + 1, last);
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-bata-suave">
-        {total} {total === 1 ? 'producto' : 'productos'} · Página {page} de {pages}
+        {first} a {last} de {total}
       </p>
       <div className="flex gap-2">
         <Button variant="secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}>
           Anterior
         </Button>
-        <Button variant="secondary" disabled={page >= pages} onClick={() => onChange(page + 1)}>
+        <Button
+          variant="secondary"
+          disabled={page * pageSize >= total}
+          onClick={() => onChange(page + 1)}
+        >
           Siguiente
         </Button>
       </div>

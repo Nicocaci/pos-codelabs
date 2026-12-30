@@ -124,7 +124,7 @@ Aprobadas por Nico el 30/12/2026, junto con el plan de la etapa 1.
 - `openTurno` le llega al encargado con sucursal asignada solo para las cajas de la suya. Lo controla la API.
 - Los centavos se ocultan en Inicio solo cuando son ",00".
 - La sucursal arranca en "Todas", como en Reportes. Los avisos de facturas y pagos no cambian con el selector, para coincidir con los del menú; el de stock negativo sí.
-- El aviso de stock negativo lleva a Reportes, que ya tiene esa lista. En la etapa 3 tiene que abrir su pestaña.
+- El aviso de stock negativo lleva a Reportes, que ya tiene esa lista. Abre directo su pestaña (`/admin/reportes?ver=stock-negativo`).
 - El aviso dice "comprobante" y no "factura": la cantidad incluye notas de crédito.
 - En el gráfico de 7 días, desde el millón el importe va abreviado ("$ 1,23 M"). Si no entran las columnas, va una fila por día con el importe completo.
 
@@ -133,6 +133,9 @@ Aprobadas por Nico el 30/12/2026, junto con el plan de la etapa 1.
 - **Productos:** "40 activos", sin la sucursal, que va en la columna Stock. El paginador sigue de a 50, como la API.
 - **Producto:** se mantienen la sucursal del ajuste, el stock de cada sucursal, los movimientos, y quién cambió el precio y cuánto valía antes.
 - **Reportes:** se mantienen las facturas de prueba, las ventas sin factura, el enlace a Facturación, el buscador de productos y la aclaración sobre los cierres.
+- En Reportes los importes van con centavos, para que las columnas queden alineadas y se puedan sumar.
+- En "Por día" va el nombre del día hasta una semana; en períodos más largos, la fecha, porque los nombres se repiten.
+- En pantallas angostas, la lista de productos muestra nombre, stock y precio. El rubro aparece desde 768 px y el proveedor desde 1024.
 - Los tests de Reportes cambian por las pestañas y los botones de período, sin quitar comprobaciones.
 
 ### Resto del panel (etapa 4)
@@ -146,6 +149,10 @@ Aprobadas por Nico el 30/12/2026, junto con el plan de la etapa 1.
 - Los atajos van en 13 px, no en 12.
 - Los tests de textos ("Cobrar $ X", "Ventas del turno") se actualizan en el mismo commit.
 
+### Celular (etapa 6)
+
+- La tabla "Por cajero" de Reportes se desplaza hacia el costado en 390 px: falta una versión que entre completa.
+
 ### Técnicas
 
 - Los tonos que el diseño usa y la tabla de colores no nombra también son variables de `index.css`.
@@ -158,7 +165,7 @@ Una rama (`feat/rediseno-ui`), al menos un commit por etapa. Al terminar cada un
 
 - [x] 1. Base: colores, íconos, componentes comunes y menú lateral
 - [x] 2. Inicio
-- [ ] 3. Productos, Editar producto y Reportes
+- [x] 3. Productos, Editar producto y Reportes
 - [ ] 4. Resto del panel y pantalla de ingreso
 - [ ] 5. Caja
 - [ ] 6. Celular, estados vacíos, de carga y de error, y revisión final

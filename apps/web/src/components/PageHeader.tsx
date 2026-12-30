@@ -19,7 +19,7 @@ export function PageHeader({
         {back && (
           <Link
             to={back.to}
-            className="inline-flex min-h-11 items-center text-bata-suave hover:text-reactivo"
+            className="-mt-2.5 -mb-1 inline-flex min-h-11 items-center text-bata-suave hover:text-reactivo"
           >
             {back.label}
           </Link>

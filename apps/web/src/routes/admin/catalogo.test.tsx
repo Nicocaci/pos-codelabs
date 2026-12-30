@@ -34,9 +34,91 @@ describe('Catálogo en el panel', () => {
     });
     renderApp('/admin/productos');
     expect(await screen.findByText('No hay productos para mostrar.')).toBeInTheDocument();
+    expect(screen.getByText('0 activos')).toBeInTheDocument();
     type('Buscar', 'coca');
     expect(await screen.findByRole('link', { name: /Coca/ })).toBeInTheDocument();
+    expect(screen.getByText('1 activo con estos filtros')).toBeInTheDocument();
     expect(screen.getByText('-2,5')).toBeInTheDocument();
+  });
+
+  it('pagina de a 50 y dice qué parte de la lista se ve', async () => {
+    mockApi({
+      ...base,
+      'GET /productos?estado=activos&page=1': () =>
+        json({ items: [coca], total: 51, pageSize: 50 }),
+      'GET /productos?estado=activos&page=2': () =>
+        json({ items: [{ ...coca, name: 'Zumo' }], total: 51, pageSize: 50 }),
+    });
+    renderApp('/admin/productos');
+    expect(await screen.findByText('1 a 50 de 51')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(await screen.findByRole('link', { name: /Zumo/ })).toBeInTheDocument();
+    expect(screen.getByText('51 a 51 de 51')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
+  });
+
+  it('ajusta el stock de la sucursal elegida y muestra movimientos e historial', async () => {
+    const sent: unknown[] = [];
+    const norte = id(4);
+    mockApi({
+      ...base,
+      [`GET /productos/${coca.id}`]: () => json(coca),
+      [`GET /productos/${coca.id}/stock`]: () =>
+        json({
+          sucursales: [
+            { sucursalId: owner.sucursal.id, sucursalName: 'Centro', quantity: '58' },
+            { sucursalId: norte, sucursalName: 'Norte', quantity: '-3' },
+          ],
+          movements: [
+            {
+              id: id(7),
+              type: 'AJUSTE',
+              delta: '-2',
+              balance: '58',
+              reason: 'Rotura',
+              userName: 'Carla',
+              sucursalName: 'Centro',
+              createdAt: '2026-12-28T12:00:00.000Z',
+            },
+          ],
+        }),
+      [`GET /productos/${coca.id}/precios`]: () =>
+        json([
+          {
+            id: id(8),
+            oldPriceCents: 90000,
+            newPriceCents: 100000,
+            origin: 'AUMENTO',
+            userName: 'Ana',
+            createdAt: '2026-12-22T12:00:00.000Z',
+          },
+        ]),
+      [`POST /productos/${coca.id}/stock`]: (init) => {
+        sent.push(bodyOf(init));
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderApp(`/admin/productos/${coca.id}`);
+
+    const centro = await screen.findByRole('region', { name: 'Stock en Centro' });
+    expect(centro).toHaveTextContent('58');
+    expect(screen.getByLabelText('Stock en otras sucursales')).toHaveTextContent('Norte-3');
+    expect(centro).toHaveTextContent(/Rotura.*Carla · Centro-2Quedó en 58/);
+    const history = await screen.findByRole('table', { name: 'Historial de precios' });
+    expect(history).toHaveTextContent(/Aumento.*Ana\$ 1\.000,00Antes \$ 900,00/);
+
+    type('Sucursal', norte);
+    expect(screen.getByRole('region', { name: 'Stock en Norte' })).toBeInTheDocument();
+    type('Ajuste', 'CONTAR');
+    fireEvent.change(screen.getByLabelText(/^Cantidad/), { target: { value: '12' } });
+    type('Motivo', 'Conteo');
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustar el stock' }));
+    await waitFor(() => expect(screen.getByLabelText('Motivo')).toHaveValue(''));
+    expect(sent).toEqual([{ sucursalId: norte, mode: 'CONTAR', quantity: '12', reason: 'Conteo' }]);
+    // Lo elegido sigue igual a la vista: el próximo ajuste no va a otra sucursal.
+    expect(screen.getByLabelText('Sucursal')).toHaveValue(norte);
+    expect(screen.getByLabelText('Ajuste')).toHaveValue('CONTAR');
   });
 
   it('el lector suma el código sin guardar, y al editar viaja solo lo que cambió', async () => {
@@ -53,14 +135,14 @@ describe('Catálogo en el panel', () => {
     });
     renderApp(`/admin/productos/${coca.id}`);
 
-    const code = await screen.findByLabelText('Agregar código de barras');
+    const code = await screen.findByLabelText('Agregar otro código');
     fireEvent.change(code, { target: { value: '222' } });
     // fireEvent devuelve false si se evitó la acción del navegador (enviar el formulario).
     expect(fireEvent.keyDown(code, { key: 'Enter' })).toBe(false);
     expect(screen.getByRole('button', { name: 'Quitar el código 222' })).toBeInTheDocument();
     expect(sent).toEqual([]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
     expect(await screen.findByText('Guardado')).toBeInTheDocument();
     expect(sent).toEqual([{ codes: ['111', '222'] }]);
   });

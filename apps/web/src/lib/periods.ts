@@ -3,9 +3,9 @@ import { addDays, dayOf } from '@codelabs-pos/shared';
 export const PERIOD_NAMES = {
   HOY: 'Hoy',
   AYER: 'Ayer',
-  SEMANA: 'Últimos 7 días',
+  SEMANA: '7 días',
   MES: 'Este mes',
-  FECHAS: 'Elegir fechas',
+  FECHAS: 'Fechas',
 };
 export type Period = keyof typeof PERIOD_NAMES;
 

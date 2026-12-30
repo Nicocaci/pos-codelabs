@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { Link } from 'react-router';
+import { Icon } from './icons';
 
 const buttonStyles = {
   primary: 'bg-reactivo font-bold text-tinta enabled:hover:brightness-110',
@@ -41,29 +42,64 @@ export function LinkButton({
   );
 }
 
-const controlStyles =
-  'min-h-(--alto-control) w-full rounded-control border border-probeta bg-tinta px-3.5 text-base text-bata outline-none scheme-dark focus:border-reactivo';
-
-export function Field({ label, hint, ...props }: ComponentProps<'input'> & FieldLabel) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm text-bata-media">{label}</span>
-      <input className={controlStyles} {...props} />
-      {hint && <span className="mt-1 block text-xs text-bata-suave">{hint}</span>}
-    </label>
-  );
-}
+const controlStyles = (background = 'bg-tinta') =>
+  `min-h-(--alto-control) w-full rounded-control border border-probeta ${background} px-3.5 text-base text-bata outline-none scheme-dark focus:border-reactivo`;
 
 interface FieldLabel {
   label: string;
   hint?: string;
 }
 
-export function SelectField({ label, ...props }: ComponentProps<'select'> & { label: string }) {
+export function Field({
+  label,
+  hint,
+  className = '',
+  ...props
+}: ComponentProps<'input'> & FieldLabel) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm text-bata-media">{label}</span>
-      <select className={controlStyles} {...props} />
+      <input className={`${controlStyles()} ${className}`} {...props} />
+      {hint && <span className="mt-1 block text-xs text-bata-suave">{hint}</span>}
+    </label>
+  );
+}
+
+/** Buscador de una lista: el ícono y el texto de ejemplo alcanzan para reconocerlo. */
+export function SearchField({
+  label,
+  className = '',
+  ...props
+}: ComponentProps<'input'> & { label: string }) {
+  return (
+    <label className={`relative block ${className}`}>
+      <span className="sr-only">{label}</span>
+      <Icon
+        name="buscar"
+        className="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-bata-suave"
+      />
+      <input
+        type="search"
+        className={`${controlStyles('bg-menu')} pl-10.5 placeholder:text-bata-suave`}
+        {...props}
+      />
+    </label>
+  );
+}
+
+/** Sin nombre a la vista solo si las opciones ya dicen de qué se trata ("Todos los rubros"). */
+export function SelectField({
+  label,
+  isLabelHidden = false,
+  className = '',
+  ...props
+}: ComponentProps<'select'> & { label: string; isLabelHidden?: boolean }) {
+  return (
+    <label className={`block ${className}`}>
+      <span className={isLabelHidden ? 'sr-only' : 'mb-1.5 block text-sm text-bata-media'}>
+        {label}
+      </span>
+      <select className={controlStyles(isLabelHidden ? 'bg-menu' : undefined)} {...props} />
     </label>
   );
 }

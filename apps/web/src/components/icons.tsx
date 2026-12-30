@@ -15,6 +15,7 @@ const PATHS = {
   plegar: 'M6 15l6-6 6 6',
   quitar: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   cerrar: 'M6 6l12 12M18 6L6 18',
+  buscar: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4',
   aviso: 'M12 4l9 16H3zM12 10v4M12 17h.01',
   borrar: 'M9 5h11v14H9l-6-7zM12 9l5 6M17 9l-5 6',
 };

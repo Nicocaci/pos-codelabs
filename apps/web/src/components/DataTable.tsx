@@ -4,6 +4,8 @@ interface Column {
   label: string;
   /** Los números van a la derecha y con tipografía monoespaciada. */
   isNumber?: boolean;
+  /** Barras: ocupan el ancho que sobra, y el nombre queda solo para lectores de pantalla. */
+  isChart?: boolean;
 }
 
 interface Row {
@@ -11,7 +13,7 @@ interface Row {
   cells: ReactNode[];
 }
 
-/** Tabla de los reportes. Si es larga, se desplaza con el encabezado a la vista. */
+/** Tabla dentro de un bloque. Si es larga, se desplaza con el encabezado a la vista. */
 export function DataTable({
   label,
   columns,
@@ -22,16 +24,17 @@ export function DataTable({
   rows: Row[];
 }) {
   return (
-    <div className="max-h-128 scheme-dark overflow-auto rounded-2xl bg-panel">
-      <table className="w-full text-left" aria-label={label}>
-        <thead className="sticky top-0 bg-tabla text-sm text-bata-suave">
+    <div className="-mt-2 max-h-128 scheme-dark overflow-auto">
+      <table className="w-full text-left max-sm:text-sm" aria-label={label}>
+        <thead className="sticky top-0 bg-panel text-sm text-bata-suave">
           <tr>
             {columns.map((column) => (
               <th
                 key={column.label}
-                className={`px-4 py-3 font-medium ${column.isNumber ? 'text-right' : ''}`}
+                scope="col"
+                className={`py-2 font-medium not-first:pl-4 ${column.isNumber ? 'text-right' : ''} ${column.isChart ? 'w-1/2' : ''}`}
               >
-                {column.label}
+                {column.isChart ? <span className="sr-only">{column.label}</span> : column.label}
               </th>
             ))}
           </tr>
@@ -42,7 +45,7 @@ export function DataTable({
               {cells.map((cell, index) => (
                 <td
                   key={columns[index]?.label}
-                  className={`px-4 py-3 ${columns[index]?.isNumber ? 'text-right font-mono whitespace-nowrap' : ''}`}
+                  className={`py-2.75 not-first:pl-4 ${columns[index]?.isNumber ? 'text-right font-mono whitespace-nowrap' : ''}`}
                 >
                   {cell}
                 </td>

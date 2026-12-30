@@ -8,6 +8,7 @@ import {
   type SessionInfo,
 } from '@codelabs-pos/shared';
 import { describe, expect, it } from 'vitest';
+import { periodText } from './lib/dates';
 import { periodDays } from './lib/periods';
 import { auth, id, json, mockApi, owner, renderApp, type Handler } from './test-utils';
 
@@ -108,8 +109,13 @@ const cells = (table: HTMLElement) =>
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     );
-const choosePeriod = async (value: string) =>
-  fireEvent.change(await screen.findByLabelText('Período'), { target: { value } });
+const choosePeriod = async (name: string) =>
+  fireEvent.click(await screen.findByRole('button', { name }));
+const openTab = async (name: string | RegExp) => {
+  const tab = await screen.findByRole('tab', { name });
+  fireEvent.click(tab);
+  expect(tab).toHaveAttribute('aria-selected', 'true');
+};
 
 describe('Períodos', () => {
   it('usa el día de Argentina y no el de UTC', () => {
@@ -120,6 +126,19 @@ describe('Períodos', () => {
     expect(periodDays('SEMANA', now)).toEqual({ from: '2026-02-23', to: '2026-03-01' });
     expect(periodDays('MES', now)).toEqual({ from: '2026-03-01', to: '2026-03-01' });
   });
+
+  it('nombra el período, con el año solo si hace falta', () => {
+    const text = (from: string, to: string) => periodText(from, to, '2026-12-30');
+    expect(text('2026-12-30', '2026-12-30')).toBe('Miércoles 30 de diciembre');
+    expect(text('2026-12-24', '2026-12-30')).toBe('Del jueves 24 al miércoles 30 de diciembre');
+    expect(text('2026-11-30', '2026-12-01')).toBe(
+      'Del lunes 30 de noviembre al martes 1 de diciembre',
+    );
+    expect(text('2025-12-01', '2025-12-02')).toBe('Del lunes 1 al martes 2 de diciembre de 2025');
+    expect(text('2025-12-31', '2026-01-01')).toBe(
+      'Del miércoles 31 de diciembre de 2025 al jueves 1 de enero de 2026',
+    );
+  });
 });
 
 describe('Reportes', () => {
@@ -127,14 +146,14 @@ describe('Reportes', () => {
     mockApi(base);
     renderApp('/admin/reportes');
     const resumen = await screen.findByLabelText('Resumen');
-    expect(resumen).toHaveTextContent('Total vendido$ 4.690,00');
+    expect(resumen).toHaveTextContent('Total vendido$ 4.690,003 ventas');
     expect(resumen).toHaveTextContent('Ticket promedio$ 1.563,33');
     expect(resumen).toHaveTextContent('Anuladas1$ 1.000,00');
-    const facturas = screen.getByLabelText('Facturación de las ventas');
-    expect(facturas).toHaveTextContent('Facturadas11 de prueba');
-    expect(facturas).toHaveTextContent('Factura pendiente2');
-    expect(facturas).toHaveTextContent('Factura rechazada0');
-    expect(facturas).not.toHaveTextContent('Sin factura');
+    expect(resumen).toHaveTextContent('Descuentos$ 310,00');
+    expect(resumen).toHaveTextContent('Facturadas12 pendientes1 de prueba');
+    // Lo que está en cero no se nombra.
+    expect(resumen).not.toHaveTextContent('rechazada');
+    expect(resumen).not.toHaveTextContent('sin factura');
     expect(screen.getByRole('link', { name: 'Ver en Facturación' })).toBeInTheDocument();
 
     expect(cells(screen.getByRole('table', { name: 'Ventas por medio de pago' }))).toEqual([
@@ -145,15 +164,46 @@ describe('Reportes', () => {
     expect(cells(screen.getByRole('table', { name: 'Ventas por cajero' }))).toEqual([
       ['Carla', '3', '$ 1.563,33', '1', '$ 4.690,00'],
     ]);
+    // Con un solo día no hay nada para comparar.
+    expect(screen.queryByText('Por día')).not.toBeInTheDocument();
+
+    await openTab('Productos');
     expect(cells(await screen.findByRole('table', { name: 'Ventas por producto' }))).toEqual([
       ['Alfajor', '5', '$ 4.700,00'],
     ]);
     expect(screen.getByLabelText('Total por producto')).toHaveTextContent('-$ 10,00');
+    await openTab('Stock negativo (1)');
     expect(cells(await screen.findByRole('table', { name: 'Stock negativo' }))).toEqual([
       ['Agua · Desactivado', 'Centro', '-2,5'],
     ]);
-    // Con un solo día no hay nada para comparar.
-    expect(screen.queryByText('Por día')).not.toBeInTheDocument();
+  });
+
+  it('cuenta las facturas rechazadas y las ventas sin factura', async () => {
+    const facturas = { ...reporte.facturas, pendingCount: 0, rejectedCount: 1, noneCount: 4 };
+    mockApi({ ...base, [`GET /reportes/ventas?${DAY}`]: () => json({ ...reporte, facturas }) });
+    renderApp('/admin/reportes');
+    expect(await screen.findByLabelText('Resumen')).toHaveTextContent(
+      'Facturadas11 rechazada1 de prueba4 sin factura',
+    );
+    expect(screen.getByRole('link', { name: 'Ver en Facturación' })).toBeInTheDocument();
+  });
+
+  it('la pestaña se puede enlazar y se cambia con las flechas', async () => {
+    mockApi(base);
+    const router = renderApp('/admin/reportes?ver=stock-negativo');
+    expect(await screen.findByRole('table', { name: 'Stock negativo' })).toBeInTheDocument();
+    const stockTab = screen.getByRole('tab', { name: 'Stock negativo (1)' });
+    expect(screen.getByRole('tabpanel', { name: 'Stock negativo (1)' })).toBeInTheDocument();
+
+    fireEvent.keyDown(stockTab, { key: 'ArrowLeft' });
+    expect(screen.getByRole('tab', { name: 'Productos' })).toHaveFocus();
+    expect(router.state.location.search).toBe('?ver=productos');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Productos' }), { key: 'ArrowRight' });
+    expect(stockTab).toHaveFocus();
+    // Después de la última sigue la primera.
+    fireEvent.keyDown(stockTab, { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Ventas' })).toHaveFocus();
+    expect(await screen.findByLabelText('Resumen')).toBeInTheDocument();
   });
 
   it('en un período sin ventas lo dice, y el stock sigue a la vista', async () => {
@@ -164,10 +214,14 @@ describe('Reportes', () => {
       [`GET /reportes/productos?${range}&page=1`]: () => json(noProductos),
     });
     renderApp('/admin/reportes');
-    await choosePeriod('AYER');
+    await choosePeriod('Ayer');
     expect(await screen.findByText('No hubo ventas en este período.')).toBeInTheDocument();
-    expect(await screen.findByText('Agua')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ayer' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByText('Por cajero')).not.toBeInTheDocument();
+    await openTab('Productos');
+    expect(await screen.findByText('No hubo ventas en este período.')).toBeInTheDocument();
+    await openTab('Stock negativo (1)');
+    expect(await screen.findByText('Agua')).toBeInTheDocument();
   });
 
   it('con fechas a elección avisa si están mal, sin pedir nada, y compara los días', async () => {
@@ -185,7 +239,7 @@ describe('Reportes', () => {
       [`GET /reportes/productos?${range}&page=1`]: () => json(productos),
     });
     renderApp('/admin/reportes');
-    await choosePeriod('FECHAS');
+    await choosePeriod('Fechas');
     const from = screen.getByLabelText('Desde');
     const to = screen.getByLabelText('Hasta');
     expect(from).toHaveValue(today);
@@ -201,11 +255,16 @@ describe('Reportes', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('hasta un año');
     expect(fetchMock.mock.calls.filter(([url]) => url.includes('2024-01-01'))).toEqual([]);
 
+    // El stock no depende del período.
+    await openTab('Stock negativo (1)');
+    expect(await screen.findByText('Agua')).toBeInTheDocument();
+    await openTab('Ventas');
+
     set(from, '2026-12-17');
     const table = await screen.findByRole('table', { name: 'Ventas por día' });
     expect(cells(table)).toEqual([
-      ['18/12/2026', '', '2', '$ 2.000,00'],
-      ['17/12/2026', '', '1', '$ 1.000,00'],
+      ['Vie 18', '', '2', '$ 2.000,00'],
+      ['Jue 17', '', '1', '$ 1.000,00'],
     ]);
     const bars = [...table.querySelectorAll<HTMLElement>('[style]')];
     expect(bars.map(({ style }) => style.width)).toEqual(['100%', '50%']);
@@ -217,7 +276,7 @@ describe('Reportes', () => {
       [`GET /reportes/productos?${DAY}&q=agua&page=1`]: () =>
         json({ ...productos, items: [], total: 0 }),
     });
-    renderApp('/admin/reportes');
+    renderApp('/admin/reportes?ver=productos');
     fireEvent.change(await screen.findByLabelText('Buscar'), { target: { value: ' agua ' } });
     expect(await screen.findByText('No hay productos para mostrar.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Total por producto')).not.toBeInTheDocument();
@@ -245,6 +304,7 @@ describe('Reportes', () => {
     renderApp('/admin/reportes');
     fireEvent.change(await screen.findByLabelText('Sucursal'), { target: { value: id(4) } });
     expect(await screen.findByText('No hubo ventas en este período.')).toBeInTheDocument();
+    await openTab('Stock negativo');
     expect(await screen.findByText('No hay productos con stock negativo.')).toBeInTheDocument();
   });
 

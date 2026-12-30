@@ -206,7 +206,7 @@ describe('Inicio', () => {
     expect(await link('Ver Facturación')).toBe('/admin/facturacion');
     expect(await link('Revisar el comprobante')).toBe('/admin/facturacion');
     expect(await link('Resolver los pagos')).toBe('/admin/mercado-pago');
-    expect(await link('Ver el producto')).toBe('/admin/reportes');
+    expect(await link('Ver el producto')).toBe('/admin/reportes?ver=stock-negativo');
     expect(avisos.getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([
       'El certificado está vencido.Ver Facturación',
       'ARCA rechazó 1 comprobante.Revisar el comprobante',

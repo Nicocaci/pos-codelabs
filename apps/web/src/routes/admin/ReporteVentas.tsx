@@ -1,131 +1,110 @@
-import { useQuery } from '@tanstack/react-query';
-import {
-  formatARS,
-  ReporteVentasSchema,
-  type ReporteVentas as Reporte,
-} from '@codelabs-pos/shared';
+import { dayOf, formatARS, type ReporteVentas as Reporte } from '@codelabs-pos/shared';
 import { Link } from 'react-router';
+import { Block, NARROW, Pending, WIDE } from '../../components/Block';
 import { DataTable } from '../../components/DataTable';
-import { Card, ErrorText } from '../../components/ui';
-import { getJson } from '../../lib/api';
-import { formatDay } from '../../lib/forms';
+import { FacturadasStat, Stat, Totals } from '../../components/Totals';
+import { shortDay } from '../../lib/dates';
+import { formatDay, plural } from '../../lib/forms';
 import { medioName } from '../../lib/pagos';
+import { useReporteVentas } from '../../lib/reportes';
 
+const DAYS_IN_WEEK = 7;
 const formatAverage = (cents: number | null) => (cents === null ? '—' : formatARS(cents));
-
-/** Columnas con lugar para el total de un año sin cortarlo en dos renglones. */
-const statsGrid = 'grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-4';
-
-function Stat({ label, value, detail }: { label: string; value: string; detail?: string }) {
-  return (
-    <div>
-      <dt className="text-sm text-bata/70">{label}</dt>
-      <dd className="font-mono text-lg whitespace-nowrap">{value}</dd>
-      {detail && <dd className="font-mono text-sm text-bata/70">{detail}</dd>}
-    </div>
-  );
-}
 
 function Resumen({ resumen, facturas }: Pick<Reporte, 'resumen' | 'facturas'>) {
   return (
-    <Card>
-      <dl className={statsGrid} aria-label="Resumen">
-        <Stat label="Total vendido" value={formatARS(resumen.totalCents)} />
-        <Stat label="Ventas" value={String(resumen.salesCount)} />
+    <div className="space-y-2">
+      <Totals
+        label="Resumen"
+        mainLabel="Total vendido"
+        mainValue={formatARS(resumen.totalCents)}
+        mainDetail={
+          <dd className="mt-1 text-bata-media">{plural(resumen.salesCount, 'venta', 'ventas')}</dd>
+        }
+      >
         <Stat label="Ticket promedio" value={formatAverage(resumen.averageCents)} />
         <Stat label="Descuentos" value={formatARS(resumen.discountCents)} />
-        <Stat
-          label="Anuladas"
-          value={String(resumen.voidedCount)}
-          detail={resumen.voidedCount > 0 ? formatARS(resumen.voidedCents) : undefined}
-        />
-      </dl>
-      <dl
-        className={`mt-5 border-t border-probeta pt-5 ${statsGrid}`}
-        aria-label="Facturación de las ventas"
-      >
-        <Stat
-          label="Facturadas"
-          value={String(facturas.authorizedCount)}
-          detail={facturas.testCount > 0 ? `${facturas.testCount} de prueba` : undefined}
-        />
-        <Stat label="Factura pendiente" value={String(facturas.pendingCount)} />
-        <Stat label="Factura rechazada" value={String(facturas.rejectedCount)} />
-        {facturas.noneCount > 0 && <Stat label="Sin factura" value={String(facturas.noneCount)} />}
-      </dl>
+        <Stat label="Anuladas" value={String(resumen.voidedCount)}>
+          {resumen.voidedCount > 0 && (
+            <dd className="font-mono text-bata-suave">{formatARS(resumen.voidedCents)}</dd>
+          )}
+        </Stat>
+        <FacturadasStat facturas={facturas} />
+      </Totals>
       {facturas.pendingCount + facturas.rejectedCount > 0 && (
-        <Link to="/admin/facturacion" className="mt-4 inline-block py-2 text-sm underline">
+        <Link
+          to="/admin/facturacion"
+          className="inline-flex min-h-11 items-center text-reactivo underline underline-offset-2 hover:text-exito-texto"
+        >
           Ver en Facturación
         </Link>
       )}
-    </Card>
+    </div>
   );
 }
 
 /** Del día más nuevo al más viejo: en un período largo, lo reciente queda a la vista. */
 function PorDia({ dias }: Pick<Reporte, 'dias'>) {
   const max = Math.max(1, ...dias.map(({ totalCents }) => totalCents));
+  const today = dayOf(new Date());
+  // En más de una semana el nombre del día se repite: hace falta la fecha.
+  const nameOf = dias.length <= DAYS_IN_WEEK ? shortDay : formatDay;
   return (
-    <div className="space-y-3">
-      <h3 className="text-lg font-bold">Por día</h3>
+    <Block title="Por día" className={WIDE}>
       <DataTable
         label="Ventas por día"
         columns={[
           { label: 'Día' },
-          { label: 'Comparación' },
+          { label: 'Comparación', isChart: true },
           { label: 'Ventas', isNumber: true },
           { label: 'Total', isNumber: true },
         ]}
         rows={dias.toReversed().map(({ day, salesCount, totalCents }) => ({
           key: day,
           cells: [
-            <span className="font-mono">{formatDay(day)}</span>,
+            <span className="whitespace-nowrap text-bata-media">{nameOf(day)}</span>,
             // El importe está en la misma fila: la barra es solo visual.
-            <div aria-hidden className="h-3 w-full min-w-24 border-l border-bata/40">
+            <div aria-hidden className="h-5 w-full min-w-10">
               <div
-                className="h-full rounded-r bg-reactivo"
+                className={`h-full min-w-0.5 rounded-r-md ${day === today ? 'bg-reactivo' : 'bg-barra'}`}
                 style={{ width: `${(totalCents / max) * 100}%` }}
               />
             </div>,
-            salesCount,
+            <span className="text-bata-suave">{salesCount}</span>,
             formatARS(totalCents),
           ],
         }))}
       />
-    </div>
+    </Block>
   );
 }
 
 export function ReporteVentas({ query }: { query: string }) {
-  const reporte = useQuery({
-    queryKey: ['reportes', 'ventas', query],
-    queryFn: () => getJson(`/reportes/ventas?${query}`, ReporteVentasSchema),
-  });
-  if (reporte.error) return <ErrorText error={reporte.error} />;
-  if (!reporte.data) return <p>Cargando…</p>;
+  const reporte = useReporteVentas(query);
+  if (!reporte.data) return <Pending error={reporte.error} />;
   const { resumen, facturas, dias, medios, cajeros } = reporte.data;
   if (resumen.salesCount === 0 && resumen.voidedCount === 0) {
-    return <p className="text-bata/70">No hubo ventas en este período.</p>;
+    return <p className="text-bata-suave">No hubo ventas en este período.</p>;
   }
   return (
     <>
       <Resumen resumen={resumen} facturas={facturas} />
-      {dias.length > 1 && <PorDia dias={dias} />}
-      {medios.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-lg font-bold">Por medio de pago</h3>
-          <DataTable
-            label="Ventas por medio de pago"
-            columns={[{ label: 'Medio' }, { label: 'Total', isNumber: true }]}
-            rows={medios.map(({ method, qr, totalCents }) => ({
-              key: `${method}-${qr}`,
-              cells: [medioName({ method, qr }), formatARS(totalCents)],
-            }))}
-          />
-        </div>
-      )}
-      <div className="space-y-3">
-        <h3 className="text-lg font-bold">Por cajero</h3>
+      <div className="flex flex-wrap items-start gap-6">
+        {dias.length > 1 && <PorDia dias={dias} />}
+        {medios.length > 0 && (
+          <Block title="Por medio de pago" className={NARROW}>
+            <DataTable
+              label="Ventas por medio de pago"
+              columns={[{ label: 'Medio' }, { label: 'Total', isNumber: true }]}
+              rows={medios.map((medio) => ({
+                key: medioName(medio),
+                cells: [medioName(medio), formatARS(medio.totalCents)],
+              }))}
+            />
+          </Block>
+        )}
+      </div>
+      <Block title="Por cajero">
         <DataTable
           label="Ventas por cajero"
           columns={[
@@ -146,7 +125,7 @@ export function ReporteVentas({ query }: { query: string }) {
             ],
           }))}
         />
-      </div>
+      </Block>
     </>
   );
 }

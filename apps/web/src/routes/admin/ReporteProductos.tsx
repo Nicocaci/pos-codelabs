@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { formatARS, formatQuantity, ReporteProductosSchema } from '@codelabs-pos/shared';
+import { Block, Pending } from '../../components/Block';
 import { DataTable } from '../../components/DataTable';
 import { Pager } from '../../components/Pager';
-import { ErrorText, Field } from '../../components/ui';
+import { ErrorText, SearchField } from '../../components/ui';
 import { getJson } from '../../lib/api';
 
 export function ReporteProductos({ query }: { query: string }) {
@@ -24,24 +25,21 @@ export function ReporteProductos({ query }: { query: string }) {
     placeholderData: keepPreviousData,
   });
   const { items, total, pageSize, totals } = reporte.data ?? {};
-  // Sin ventas en el período, el aviso ya está arriba.
-  if (!q && page === 1 && total === 0) return null;
+  if (!q && page === 1 && total === 0) {
+    return <p className="text-bata-suave">No hubo ventas en este período.</p>;
+  }
   return (
-    <div className="space-y-3">
-      <h3 className="text-lg font-bold">Por producto</h3>
-      <div className="max-w-md">
-        <Field
-          label="Buscar"
-          type="search"
-          placeholder="Nombre o código"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          maxLength={120}
-        />
-      </div>
-      <ErrorText error={reporte.error} />
-      {reporte.isPending && <p>Cargando…</p>}
-      {items?.length === 0 && <p className="text-bata/70">No hay productos para mostrar.</p>}
+    <Block title="Por producto">
+      <SearchField
+        label="Buscar"
+        placeholder="Buscar por nombre o código"
+        className="max-w-md"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        maxLength={120}
+      />
+      {reporte.data ? <ErrorText error={reporte.error} /> : <Pending error={reporte.error} />}
+      {items?.length === 0 && <p className="text-bata-suave">No hay productos para mostrar.</p>}
       {items && items.length > 0 && (
         <DataTable
           label="Ventas por producto"
@@ -66,17 +64,17 @@ export function ReporteProductos({ query }: { query: string }) {
       )}
       {totals && !q && (
         <dl
-          className="ml-auto grid max-w-md grid-cols-2 gap-1 text-right"
+          className="ml-auto grid w-full max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 border-t border-linea pt-4"
           aria-label="Total por producto"
         >
-          <dt>Todos los productos</dt>
-          <dd className="font-mono">{formatARS(totals.productsCents)}</dd>
-          <dt>Descuentos sobre el total</dt>
-          <dd className="font-mono">{formatARS(-totals.saleDiscountCents)}</dd>
-          <dt className="font-semibold">Total vendido</dt>
-          <dd className="font-mono font-semibold">{formatARS(totals.totalCents)}</dd>
+          <dt className="text-bata-suave">Todos los productos</dt>
+          <dd className="text-right font-mono">{formatARS(totals.productsCents)}</dd>
+          <dt className="text-bata-suave">Descuentos sobre el total</dt>
+          <dd className="text-right font-mono">{formatARS(-totals.saleDiscountCents)}</dd>
+          <dt className="font-bold">Total vendido</dt>
+          <dd className="text-right font-mono font-bold">{formatARS(totals.totalCents)}</dd>
         </dl>
       )}
-    </div>
+    </Block>
   );
 }
