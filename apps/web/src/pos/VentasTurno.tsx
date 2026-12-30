@@ -9,7 +9,7 @@ import {
   type VentaSummary,
 } from '@codelabs-pos/shared';
 import { useSession } from '../auth/session';
-import { Button, Card, ErrorText, Field } from '../components/ui';
+import { Button, ErrorText, Field } from '../components/ui';
 import { getJson, sendJson } from '../lib/api';
 import { formatDate, readForm } from '../lib/forms';
 
@@ -46,7 +46,7 @@ function VentaRow({
   });
 
   return (
-    <Card>
+    <li className="p-4 lg:px-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="font-semibold">
@@ -55,7 +55,7 @@ function VentaRow({
               {formatARS(venta.totalCents)}
             </span>
           </p>
-          <p className="text-sm text-bata/70">
+          <p className="text-sm text-bata-suave">
             {formatDate(venta.createdAt)} · {venta.userName} ·{' '}
             {venta.payments
               .map(({ method }) =>
@@ -108,7 +108,7 @@ function VentaRow({
           </div>
         </form>
       )}
-    </Card>
+    </li>
   );
 }
 
@@ -139,18 +139,22 @@ export function VentasTurno({
     <section className="space-y-3">
       <h2 className="text-xl font-bold">Ventas de este turno</h2>
       {isCashier && (
-        <p className="text-sm text-bata/70">
+        <p className="text-sm text-bata-suave">
           Para anular una venta, un encargado tiene que entrar con su PIN en «Cambiar cajero».
         </p>
       )}
-      {ventas.isPending && <p>Cargando…</p>}
+      {ventas.isPending && <p className="text-bata-suave">Cargando…</p>}
       <ErrorText error={ventas.error} />
       {ventas.data && items.length === 0 && (
-        <p className="text-bata/70">Todavía no hay ventas en este turno.</p>
+        <p className="text-bata-suave">Todavía no hay ventas en este turno.</p>
       )}
-      {items.map((venta) => (
-        <VentaRow key={venta.id} venta={venta} onPrint={onPrint} onVoided={onVoided} />
-      ))}
+      {items.length > 0 && (
+        <ul className="divide-y divide-linea rounded-2xl bg-panel">
+          {items.map((venta) => (
+            <VentaRow key={venta.id} venta={venta} onPrint={onPrint} onVoided={onVoided} />
+          ))}
+        </ul>
+      )}
       {ventas.hasNextPage && (
         <Button
           variant="secondary"

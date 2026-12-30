@@ -134,11 +134,36 @@ describe('Pantalla de venta', () => {
     await scan('779');
     await waitFor(() => expect(screen.getByLabelText('Cantidad de Coca')).toHaveValue('2'));
 
-    type(/^Paga con/, '2000');
-    expect(screen.getByText(/Faltan/)).toHaveTextContent('$ 700,00');
-    expect(screen.getByRole('button', { name: 'Cobrar (F9)' })).toBeDisabled();
+    type('¿Con cuánto paga?', '2000');
+    expect(screen.getByText(/Faltan/)).toHaveTextContent(/\$ 700$/);
+    expect(screen.getByRole('button', { name: 'Cobrar $ 2.700' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: '$ 5.000' }));
-    expect(screen.getByText(/Vuelto/)).toHaveTextContent('$ 2.300,00');
+    expect(screen.getByText(/Vuelto/)).toHaveTextContent(/\$ 2\.300$/);
+  });
+
+  it('los botones suman y restan de a uno, y no bajan de la última unidad', async () => {
+    mockApi(base);
+    renderApp('/pos');
+    await scan('779');
+    await screen.findByText('Coca');
+    const minus = () => screen.getByRole('button', { name: 'Restar uno a Coca' });
+    expect(minus()).toBeDisabled();
+    expect(screen.getByText('1 unidad')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sumar uno a Coca' }));
+    expect(screen.getByLabelText('Cantidad de Coca')).toHaveValue('2');
+    expect(screen.getByText('2 unidades')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cobrar $ 2.700' })).toBeEnabled();
+    expect(await search()).toHaveFocus();
+    fireEvent.click(minus());
+    expect(screen.getByLabelText('Cantidad de Coca')).toHaveValue('1');
+
+    // Con decimales se resta igual, mientras quede algo para vender.
+    const quantity = screen.getByLabelText('Cantidad de Coca');
+    fireEvent.change(quantity, { target: { value: '1,5' } });
+    fireEvent.blur(quantity);
+    fireEvent.click(minus());
+    expect(screen.getByLabelText('Cantidad de Coca')).toHaveValue('0,5');
+    expect(minus()).toBeDisabled();
   });
 
   it('un código desconocido avisa y deja seguir vendiendo', async () => {
@@ -198,8 +223,8 @@ describe('Pantalla de venta', () => {
     await screen.findByText('Coca');
     press('F9');
     expect(await screen.findByRole('alert')).toHaveTextContent('Cambió el precio de "Coca".');
-    await waitFor(() => expect(screen.getAllByText('$ 1.500,00').length).toBeGreaterThan(1));
-    expect(screen.getByRole('button', { name: 'Cobrar (F9)' })).toBeEnabled();
+    await waitFor(() => expect(screen.getAllByText('$ 1.500').length).toBeGreaterThan(1));
+    expect(screen.getByRole('button', { name: 'Cobrar $ 1.500' })).toBeEnabled();
   });
 
   it('F8 descuenta, F4 va a la cantidad y Esc pide confirmar antes de cancelar', async () => {
@@ -213,7 +238,7 @@ describe('Pantalla de venta', () => {
     press('F8');
     type('Valor', '10');
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
-    expect(await screen.findByText('$ 1.215,00')).toBeInTheDocument();
+    expect(await screen.findByText('$ 1.215')).toBeInTheDocument();
 
     press('Escape');
     expect(screen.getByText('¿Cancelar esta venta?')).toBeInTheDocument();
@@ -239,7 +264,7 @@ describe('Pantalla de venta', () => {
     expect(screen.queryByRole('button', { name: /Agua/ })).toBeNull();
     expect(input).toHaveFocus();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ventas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ventas del turno' }));
     await screen.findByText('Todavía no hay ventas en este turno.');
     press('F2');
     await screen.findByRole('button', { name: /Agua/ });
@@ -313,7 +338,7 @@ describe('Cobro con QR automático', () => {
     await scan('779');
     await screen.findByText('Coca');
     fireEvent.click(screen.getByRole('button', { name: 'QR' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Mostrar QR (F9)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar QR' }));
   };
   const nextPoll = { timeout: 4000 };
 
@@ -384,7 +409,7 @@ describe('Cobro con QR automático', () => {
 
     answer = () => json({ ...pending, status: 'CANCELADO' });
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar el QR' }));
-    expect(await screen.findByRole('button', { name: 'Cobrar (F9)' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Cobrar $ 1.350' })).toBeEnabled();
     expect(screen.getByText('Coca')).toBeInTheDocument();
   });
 
@@ -418,7 +443,7 @@ describe('Cobro con QR automático', () => {
     await showQr();
     fireEvent.click(await screen.findByRole('button', { name: 'Volver al carrito' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Si el cliente llegó a pagar');
-    expect(screen.getByRole('button', { name: 'Cobrar (F9)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Cobrar $ 1.350' })).toBeEnabled();
   });
 
   it('se puede registrar a mano, sin pedir el QR', async () => {
@@ -603,7 +628,7 @@ describe('Caja', () => {
       },
     });
     renderApp('/pos');
-    fireEvent.click(await screen.findByRole('button', { name: 'Ingreso / Retiro' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ingresos y retiros' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Retiro' }));
     type('Importe', '500');
     fireEvent.click(screen.getByRole('button', { name: 'Pago a proveedor' }));
@@ -631,7 +656,7 @@ describe('Caja', () => {
       'GET /turnos/movimientos': () => json([retiro]),
     });
     renderApp('/pos');
-    fireEvent.click(await screen.findByRole('button', { name: 'Ingreso / Retiro' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ingresos y retiros' }));
     await screen.findByText(/· Pago a proveedor/);
     expect(screen.getByRole('button', { name: 'Registrar ingreso' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retiro' })).toBeNull();
@@ -682,7 +707,7 @@ describe('Caja', () => {
       'GET /ventas': () => json([toSummary({ ...venta, qr: 'CONFIRMADO', voided, devolucion })]),
     });
     renderApp('/pos');
-    fireEvent.click(await screen.findByRole('button', { name: 'Ventas' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ventas del turno' }));
     expect(await screen.findByText(/No se pudo devolver el pago/)).toHaveTextContent(
       'No hay dinero suficiente.',
     );
@@ -697,7 +722,7 @@ describe('Caja', () => {
         json([toSummary({ ...venta, voided, devolucion: { status: refund, error: null } })]),
     });
     renderApp('/pos');
-    fireEvent.click(await screen.findByRole('button', { name: 'Ventas' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ventas del turno' }));
     await screen.findByText(/Se confirma sola/);
     refund = 'HECHA';
     expect(
@@ -715,7 +740,7 @@ describe('Caja', () => {
         'GET /ventas': () => json([summary]),
       });
       renderApp('/pos');
-      fireEvent.click(await screen.findByRole('button', { name: 'Ventas' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Ventas del turno' }));
       await screen.findByText(/Venta N.º 12/);
     };
     await open('CAJERO');

@@ -131,3 +131,34 @@ export function Warning({ isAlert = false, children }: { isAlert?: boolean; chil
     </div>
   );
 }
+
+/** Una de varias opciones: medio de pago, tipo de movimiento, caja. */
+export function ChoiceButton({
+  isActive,
+  className = '',
+  ...props
+}: ComponentProps<'button'> & { isActive: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={isActive}
+      className={`min-h-(--alto-control) rounded-control border-2 px-1 font-semibold transition disabled:opacity-60 ${isActive ? 'border-reactivo bg-exito text-bata' : 'border-transparent bg-neutro text-bata-menu enabled:hover:bg-probeta'} ${className}`}
+      {...props}
+    />
+  );
+}
+
+/** Tecla de un atajo. Es una ayuda visual: el control la informa con `aria-keyshortcuts`. */
+export function Kbd({
+  className = 'bg-tinta text-bata-media',
+  children,
+}: {
+  className?: string;
+  children: string;
+}) {
+  return (
+    <kbd aria-hidden className={`rounded-md px-1.5 py-0.5 font-mono text-xs ${className}`}>
+      {children}
+    </kbd>
+  );
+}

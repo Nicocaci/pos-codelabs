@@ -1,3 +1,4 @@
+import type { SessionInfo } from '@codelabs-pos/shared';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { auth, id, json, mockApi, owner, renderApp, type Handler } from './test-utils';
@@ -29,8 +30,26 @@ describe('App', () => {
   it('con PIN no se entra al panel', async () => {
     mockApi({ 'POST /auth/refresh': () => auth({ ...owner, isPinMode: true }) });
     const router = renderApp('/admin');
-    expect(await screen.findByText('Atiende Ana')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Ana, cambiar cajero' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/pos');
+  });
+
+  it('en la caja, "Ir al panel" aparece solo para quien puede usarlo', async () => {
+    const open = async (session: SessionInfo) => {
+      document.body.innerHTML = '';
+      mockApi({ 'POST /auth/refresh': () => auth(session) });
+      renderApp('/pos');
+      await screen.findByRole('button', { name: `${session.user.name}, cambiar cajero` });
+      return ['Ir al panel', 'Entrar con contraseña'].map(
+        (name) => screen.queryByRole('link', { name }) !== null,
+      );
+    };
+    expect(await open(owner)).toEqual([true, false]);
+    expect(await open({ ...owner, isPinMode: true })).toEqual([false, true]);
+    expect(await open({ ...owner, user: { ...owner.user, role: 'CAJERO' } })).toEqual([
+      false,
+      false,
+    ]);
   });
 
   it('cambia de cajero con el teclado y avisa si el PIN está mal', async () => {
@@ -44,13 +63,15 @@ describe('App', () => {
     });
     renderApp('/pos');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar cajero' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ana, cambiar cajero' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Carla' }));
     const type = (keys: string[]) => keys.forEach((key) => fireEvent.keyDown(window, { key }));
     type(['9', '9', '9', '9', 'Enter']);
     expect(await screen.findByRole('alert')).toHaveTextContent('PIN incorrecto.');
     type(['1', '2', '3', '4', 'Enter']);
-    expect(await screen.findByText('Atiende Carla')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Carla, cambiar cajero' }),
+    ).toBeInTheDocument();
   });
 
   it('renueva el token vencido una sola vez y repite el pedido', async () => {

@@ -207,7 +207,7 @@ describe('Factura al cobrar', () => {
       [`GET /ventas/${venta.id}`]: () => json(sale),
     });
     renderApp('/pos');
-    fireEvent.click(await screen.findByRole('button', { name: 'Ventas' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ventas del turno' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Imprimir' }));
     await waitFor(() => expect(printed).toHaveLength(1));
     expect(printed[0]).toContain('Nota de crédito B');

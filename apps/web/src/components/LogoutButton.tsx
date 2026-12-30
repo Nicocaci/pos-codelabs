@@ -8,10 +8,12 @@ import { Button, ErrorText } from './ui';
 export function LogoutButton({
   isIcon = false,
   confirmClassName = 'flex flex-wrap items-center gap-2',
+  variant = 'secondary',
 }: {
   isIcon?: boolean;
   /** Dónde y cómo se ve la confirmación. */
   confirmClassName?: string;
+  variant?: 'secondary' | 'ghost';
 }) {
   const [isConfirming, setIsConfirming] = useState(false);
   const mutation = useMutation({ mutationFn: logout });
@@ -46,7 +48,7 @@ export function LogoutButton({
   }
   return (
     confirmation || (
-      <Button variant="secondary" onClick={() => setIsConfirming(true)}>
+      <Button variant={variant} onClick={() => setIsConfirming(true)}>
         Salir
       </Button>
     )

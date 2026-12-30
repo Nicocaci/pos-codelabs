@@ -11,7 +11,7 @@ import {
   type TurnoSummary,
 } from '@codelabs-pos/shared';
 import { useSession, useSessionContext } from '../auth/session';
-import { Button, Card, ErrorText, Field, SelectField } from '../components/ui';
+import { Button, Card, ChoiceButton, ErrorText, Field, SelectField } from '../components/ui';
 import { getJson, sendJson } from '../lib/api';
 import { parseMoney, readForm } from '../lib/forms';
 import { CashCount } from './CashCount';
@@ -72,15 +72,15 @@ export function ElegirCaja({
         {canChangeSucursal && <SucursalSelect />}
         <div className="grid gap-3 sm:grid-cols-3">
           {status.cajas.map((caja) => (
-            <Button
+            <ChoiceButton
               key={caja.id}
-              variant={caja.id === status.caja?.id ? 'primary' : 'secondary'}
-              className="min-h-20 text-lg"
+              isActive={caja.id === status.caja?.id}
+              className="min-h-20! text-lg"
               disabled={mutation.isPending}
               onClick={() => mutation.mutate(caja.id)}
             >
               {caja.name}
-            </Button>
+            </ChoiceButton>
           ))}
         </div>
         <ErrorText error={mutation.error} />
@@ -218,7 +218,7 @@ export function CerrarCaja({ onClosed }: { onClosed: (turno: TurnoSummary) => vo
   return (
     <Card>
       <h2 className="mb-4 text-xl font-bold">Contar y cerrar la caja</h2>
-      {turno.isPending && <p>Cargando…</p>}
+      {turno.isPending && <p className="text-bata-suave">Cargando…</p>}
       <ErrorText error={turno.error} />
       {turno.data && (
         <div className="grid items-start gap-8 lg:grid-cols-[1fr_24rem]">
@@ -230,7 +230,7 @@ export function CerrarCaja({ onClosed }: { onClosed: (turno: TurnoSummary) => vo
           <div className="space-y-3">
             <TurnoResumen turno={turno.data} />
             {turno.data.expectedCashCents === null && (
-              <p className="text-sm text-bata/70">
+              <p className="text-sm text-bata-suave">
                 Contá el efectivo. Al cerrar vas a ver si falta o sobra.
               </p>
             )}

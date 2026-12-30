@@ -1,11 +1,13 @@
 export const buttonVariants = {
   primary: 'bg-reactivo font-bold text-tinta enabled:hover:brightness-110',
   secondary: 'border border-probeta font-semibold text-bata enabled:hover:bg-panel-alto',
+  ghost: 'font-semibold text-bata-menu enabled:hover:bg-panel-alto',
   warning: 'border border-alerta-borde font-semibold text-alerta enabled:hover:bg-alerta-fondo',
 };
 const linkVariants = {
   primary: 'bg-reactivo font-bold text-tinta hover:brightness-110',
   secondary: 'border border-probeta font-semibold text-bata hover:bg-panel-alto',
+  ghost: 'font-semibold text-bata-menu hover:bg-panel-alto',
 };
 export type LinkVariant = keyof typeof linkVariants;
 

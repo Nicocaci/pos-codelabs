@@ -28,7 +28,7 @@ export function DiscountForm({
 
   return (
     <form
-      className="space-y-3 rounded-2xl bg-probeta/40 p-4 ring-1 ring-probeta"
+      className="space-y-3 shrink-0 rounded-2xl bg-panel-alto p-4"
       onSubmit={(event) => {
         const field = readForm(event);
         try {

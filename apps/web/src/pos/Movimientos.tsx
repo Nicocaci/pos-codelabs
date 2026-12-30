@@ -8,7 +8,7 @@ import {
   type CreateCashMovement,
 } from '@codelabs-pos/shared';
 import { useSession } from '../auth/session';
-import { Button, Card, ErrorText, Field } from '../components/ui';
+import { Button, Card, ChoiceButton, ErrorText, Field } from '../components/ui';
 import { ApiError, getJson, sendJson } from '../lib/api';
 import { formatDate, parseMoney, readForm } from '../lib/forms';
 
@@ -77,23 +77,22 @@ function MovementForm({
       }}
     >
       {isCashier ? (
-        <p className="text-sm text-bata/70">
+        <p className="text-sm text-bata-suave">
           Para retirar efectivo, un encargado tiene que entrar con su PIN en «Cambiar cajero».
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
           {(['INGRESO', 'RETIRO'] as const).map((option) => (
-            <Button
+            <ChoiceButton
               key={option}
-              variant={type === option ? 'primary' : 'secondary'}
-              aria-pressed={type === option}
+              isActive={type === option}
               onClick={() => {
                 setType(option);
                 setReason('');
               }}
             >
               {NAMES[option]}
-            </Button>
+            </ChoiceButton>
           ))}
         </div>
       )}
@@ -151,7 +150,7 @@ function MovementRow({
     },
   });
   return (
-    <Card>
+    <li className="p-4 lg:px-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <MovementInfo movement={movement} />
         <div className="flex flex-wrap gap-2">
@@ -182,7 +181,7 @@ function MovementRow({
           </div>
         </form>
       )}
-    </Card>
+    </li>
   );
 }
 
@@ -235,19 +234,23 @@ export function Movimientos({
       </Card>
       <div className="space-y-3">
         <h2 className="text-xl font-bold">Movimientos de este turno</h2>
-        {movements.isPending && <p>Cargando…</p>}
+        {movements.isPending && <p className="text-bata-suave">Cargando…</p>}
         <ErrorText error={movements.error} />
         {movements.data?.length === 0 && (
-          <p className="text-bata/70">Todavía no hay ingresos ni retiros.</p>
+          <p className="text-bata-suave">Todavía no hay ingresos ni retiros.</p>
         )}
-        {movements.data?.map((movement) => (
-          <MovementRow
-            key={movement.id}
-            movement={movement}
-            onPrint={() => onPrint(movement)}
-            onVoided={onChange}
-          />
-        ))}
+        {movements.data && movements.data.length > 0 && (
+          <ul className="divide-y divide-linea rounded-2xl bg-panel">
+            {movements.data.map((movement) => (
+              <MovementRow
+                key={movement.id}
+                movement={movement}
+                onPrint={() => onPrint(movement)}
+                onVoided={onChange}
+              />
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   );

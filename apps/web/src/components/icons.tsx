@@ -17,6 +17,7 @@ const PATHS = {
   cerrar: 'M6 6l12 12M18 6L6 18',
   buscar: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4',
   aviso: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+  codigo: 'M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M16.5 9v6',
   borrar: 'M9 5h11v14H9l-6-7zM12 9l5 6M17 9l-5 6',
 };
 export type IconName = keyof typeof PATHS;

@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CobroQrSchema, formatARS, type CobroQr as Cobro } from '@codelabs-pos/shared';
+import { CobroQrSchema, type CobroQr as Cobro } from '@codelabs-pos/shared';
 import { QrCode } from '../components/QrCode';
 import { Button, ErrorText } from '../components/ui';
 import { getJson, sendJson } from '../lib/api';
+import { formatPesos } from '../lib/forms';
 
 const POLL_MS = 2000;
 
@@ -69,7 +70,7 @@ export function CobroQr({
   const canLeave = isLeavable || query.isError || cobro?.secondsLeft === 0;
   const leave = () =>
     onBack(
-      'Si el cliente llegó a pagar, la venta se guarda sola. Miralo en "Ventas" antes de cobrar.',
+      'Si el cliente llegó a pagar, la venta se guarda sola. Miralo en "Ventas del turno" antes de cobrar.',
     );
 
   if (cobro?.status === 'VENCIDO') {
@@ -109,7 +110,7 @@ export function CobroQr({
         <QrCode
           text={cobro.qrData}
           label="Código QR para pagar"
-          className="w-full rounded-xl bg-white"
+          className="mx-auto w-full max-w-72 rounded-2xl bg-white"
         />
       ) : (
         <p>Generando el QR…</p>
@@ -119,10 +120,10 @@ export function CobroQr({
           <p className="text-center">
             Pagá con Mercado Pago{' '}
             <span className="block font-mono text-2xl font-bold">
-              {formatARS(cobro.amountCents)}
+              {formatPesos(cobro.amountCents)}
             </span>
           </p>
-          <p role="status" className="text-center text-sm text-bata/70">
+          <p role="status" className="text-center text-sm text-bata-suave">
             {cobro.secondsLeft > 0 ? (
               <>
                 Esperando el pago · vence en{' '}

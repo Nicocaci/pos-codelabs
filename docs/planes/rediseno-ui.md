@@ -154,10 +154,17 @@ Aprobadas por Nico el 30/12/2026, junto con el plan de la etapa 1.
 - Se mantienen "Cambiar caja", "Salir", escribir la cantidad (F4 y decimales), escribir con cuánto paga y registrar el QR a mano.
 - Los atajos van en 13 px, no en 12.
 - Los tests de textos ("Cobrar $ X", "Ventas del turno") se actualizan en el mismo commit.
+- Desde tablet la caja mide lo mismo que la ventana. Se desplaza solo la lista, que deja a la vista lo último que se tocó; "Cobrar" queda fijo al pie de su columna.
+- La cantidad se escribe o se cambia con − y +, que no bajan de la última unidad: para sacar un producto está el tacho.
+- Los importes de la venta van sin ",00", como en Inicio. Los listados del turno y el cierre siguen con centavos.
+- "¿Con cuánto paga?" suma "Justo", y mantiene hasta cuatro importes sugeridos.
+- Con PIN no aparece "Ir al panel". Un cajero que entró con contraseña no ve ninguno de los dos enlaces.
+- Cuántas unidades hay se cuenta sumando cantidades; si alguna tiene decimales, se cuentan los productos.
 
 ### Celular (etapa 6)
 
 - La tabla "Por cajero" de Reportes se desplaza hacia el costado en 390 px: falta una versión que entre completa.
+- En la caja, el encabezado ocupa cuatro renglones y hay que bajar para llegar al total y a "Cobrar".
 
 ### Técnicas
 
@@ -173,5 +180,5 @@ Una rama (`feat/rediseno-ui`), al menos un commit por etapa. Al terminar cada un
 - [x] 2. Inicio
 - [x] 3. Productos, Editar producto y Reportes
 - [x] 4. Resto del panel y pantalla de ingreso
-- [ ] 5. Caja
+- [x] 5. Caja
 - [ ] 6. Celular, estados vacíos, de carga y de error, y revisión final

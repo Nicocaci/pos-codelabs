@@ -5,7 +5,6 @@ import {
   CobroEnCursoSchema,
   CobroQrSchema,
   CodeSchema,
-  formatARS,
   formatQuantity,
   PosProductoSchema,
   SaleQuantitySchema,
@@ -22,8 +21,9 @@ import {
 import { useSession } from '../auth/session';
 import { CustomerFields } from '../components/CustomerFields';
 import { Icon } from '../components/icons';
-import { Button, Card, ErrorText } from '../components/ui';
+import { Button, ErrorText, Kbd, Warning } from '../components/ui';
 import { ApiError, getJson, sendJson } from '../lib/api';
+import { formatPesos } from '../lib/forms';
 import { NO_CUSTOMER, readCustomer } from '../lib/customer';
 import {
   addProducto,
@@ -31,11 +31,13 @@ import {
   quantityLabel,
   refreshCart,
   removeItem,
+  stepQuantity,
+  unitsText,
   updateItem,
   useCart,
   type CartItem,
 } from './cart';
-import { Cobro } from './Cobro';
+import { Cobro, Vuelto } from './Cobro';
 import { CobroQr } from './CobroQr';
 import { DiscountForm } from './DiscountForm';
 import { waitForFactura } from './factura';
@@ -80,7 +82,7 @@ function QuantityInput({
       key={item.quantity}
       id={`cantidad-${item.productoId}`}
       aria-label={`Cantidad de ${item.name}`}
-      className="min-h-12 w-20 rounded-xl border border-probeta bg-tinta text-center font-mono outline-none focus:border-reactivo"
+      className="min-h-12 w-14 rounded-control border-2 border-transparent bg-transparent text-center font-mono text-lg font-bold outline-none focus:border-reactivo"
       inputMode="decimal"
       autoComplete="off"
       defaultValue={quantityLabel(item)}
@@ -93,6 +95,41 @@ function QuantityInput({
         onDone();
       }}
     />
+  );
+}
+
+function StepButton({
+  item,
+  step,
+  onStep,
+}: {
+  item: CartItem;
+  step: 1 | -1;
+  onStep: (item: CartItem, quantity: string) => void;
+}) {
+  const quantity = stepQuantity(item, step);
+  return (
+    <button
+      type="button"
+      aria-label={`${step === 1 ? 'Sumar' : 'Restar'} uno a ${item.name}`}
+      disabled={quantity === null}
+      className="size-12 rounded-control text-2xl enabled:hover:bg-probeta disabled:opacity-40"
+      onClick={() => quantity !== null && onStep(item, quantity)}
+    >
+      {step === 1 ? '+' : '−'}
+    </button>
+  );
+}
+
+/** El importe más grande de la pantalla. Se achica para que entre siempre en una línea. */
+function BigTotal({ cents }: { cents: number }) {
+  const text = formatPesos(cents);
+  const size =
+    text.length <= 10 ? 'text-[3.25rem]' : text.length <= 13 ? 'text-[2.5rem]' : 'text-3xl';
+  return (
+    <p className={`font-mono leading-tight font-bold tracking-[-0.04em] whitespace-nowrap ${size}`}>
+      {text}
+    </p>
   );
 }
 
@@ -110,7 +147,7 @@ function FacturaStatus({ venta, isWaiting }: { venta: Venta; isWaiting: boolean 
       </p>
     );
   }
-  if (isWaiting) return <p className="text-sm text-bata/70">Pidiendo la factura…</p>;
+  if (isWaiting) return <p className="text-sm text-bata-suave">Pidiendo la factura…</p>;
   return (
     <p className="text-sm text-alerta">
       {factura.status === 'RECHAZADO'
@@ -351,6 +388,11 @@ export function VentaScreen({
     },
   });
 
+  const step = (item: CartItem, quantity: string) => {
+    setCart((current) => updateItem(current, item.productoId, { quantity }));
+    focusSearch();
+  };
+
   // Si el foco quedó en un botón, lo que escriba el lector va igual al buscador.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -363,46 +405,75 @@ export function VentaScreen({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // La lista se desplaza sola: lo último que se tocó tiene que quedar a la vista.
+  const selectedRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    selectedRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [cart.items, cart.selectedId]);
+
+  const printOption = (
+    <label className="flex min-h-12 items-center gap-3 text-bata-menu">
+      <input
+        type="checkbox"
+        className="size-5.5 shrink-0 accent-reactivo scheme-dark"
+        checked={autoPrint}
+        onChange={(event) => {
+          setAutoPrint(event.target.checked);
+          localStorage.setItem(AUTO_PRINT_KEY, event.target.checked ? '1' : '0');
+        }}
+      />
+      Imprimir siempre el ticket
+    </label>
+  );
+
   return (
-    <div className="grid items-start gap-4 md:grid-cols-[1fr_22rem]">
-      <section className="min-w-0 space-y-3">
-        <input
-          ref={searchRef}
-          aria-label="Buscar producto o escanear código"
-          placeholder="Escaneá o buscá un producto (F2)"
-          className="min-h-14 w-full rounded-xl border border-probeta bg-tinta px-4 text-lg outline-none focus:border-reactivo"
-          value={text}
-          maxLength={120}
-          autoComplete="off"
-          autoFocus
-          onChange={(event) => {
-            setText(event.target.value);
-            setActiveIndex(-1);
-          }}
-          onKeyDown={(event) => {
-            const visible = isSearching ? (results.data ?? []) : [];
-            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-              event.preventDefault();
-              const step = event.key === 'ArrowDown' ? 1 : -1;
-              setActiveIndex((index) => Math.max(-1, Math.min(index + step, visible.length - 1)));
-            } else if (event.key === 'Enter') {
-              event.preventDefault();
-              const active = visible[activeIndex];
-              if (active) pick(active);
-              else void submitSearch();
-            }
-          }}
-        />
+    <div className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(0,1fr)_22rem] lg:grid-cols-[minmax(0,1fr)_24rem] md:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_27rem]">
+      <section
+        aria-label="Productos de la venta"
+        className="flex min-w-0 flex-col gap-4 p-4 md:overflow-y-auto lg:p-6"
+      >
+        <label className="flex min-h-16 shrink-0 items-center gap-3.5 rounded-2xl border-2 border-probeta bg-menu px-4 focus-within:border-reactivo lg:px-5">
+          <Icon name="codigo" className="size-6.5 text-reactivo" />
+          <input
+            ref={searchRef}
+            aria-label="Buscar producto o escanear código"
+            aria-keyshortcuts="F2"
+            placeholder="Escaneá o buscá un producto"
+            className="h-15 min-w-0 flex-1 bg-transparent text-xl outline-none placeholder:text-bata-suave"
+            value={text}
+            maxLength={120}
+            autoComplete="off"
+            autoFocus
+            onChange={(event) => {
+              setText(event.target.value);
+              setActiveIndex(-1);
+            }}
+            onKeyDown={(event) => {
+              const visible = isSearching ? (results.data ?? []) : [];
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const step = event.key === 'ArrowDown' ? 1 : -1;
+                setActiveIndex((index) => Math.max(-1, Math.min(index + step, visible.length - 1)));
+              } else if (event.key === 'Enter') {
+                event.preventDefault();
+                const active = visible[activeIndex];
+                if (active) pick(active);
+                else void submitSearch();
+              }
+            }}
+          />
+          <Kbd>F2</Kbd>
+        </label>
         {notice && (
-          <p role="alert" className="rounded-xl bg-alerta px-4 py-3 font-semibold text-tinta">
-            {notice}
-          </p>
+          <Warning isAlert>
+            <p className="font-semibold">{notice}</p>
+          </Warning>
         )}
         {isSearching && (
-          <div className="max-h-72 overflow-auto rounded-xl ring-1 ring-probeta">
+          <div className="max-h-72 shrink-0 overflow-auto rounded-2xl border border-probeta bg-panel">
             <ErrorText error={results.error} />
-            {results.data?.length === 0 && <p className="p-4 text-bata/70">Sin resultados.</p>}
-            {results.isPending && <p className="p-4 text-bata/70">Cargando…</p>}
+            {results.data?.length === 0 && <p className="p-4 text-bata-suave">Sin resultados.</p>}
+            {results.isPending && <p className="p-4 text-bata-suave">Cargando…</p>}
             {results.data?.map((producto, index) => (
               <button
                 key={producto.id}
@@ -410,22 +481,22 @@ export function VentaScreen({
                 ref={(element) => {
                   if (index === activeIndex) element?.scrollIntoView?.({ block: 'nearest' });
                 }}
-                className={`flex min-h-12 w-full items-center justify-between gap-4 border-b border-probeta/60 px-4 py-2 text-left hover:bg-probeta focus:bg-probeta ${index === activeIndex ? 'bg-probeta' : ''}`}
+                className={`flex min-h-12 w-full items-center justify-between gap-4 border-b border-linea px-4 py-2 text-left last:border-b-0 hover:bg-panel-alto focus:bg-panel-alto ${index === activeIndex ? 'bg-probeta' : ''}`}
                 onClick={() => pick(producto)}
               >
                 <span>
                   {producto.name}
-                  <span className="block text-xs text-bata/60">
+                  <span className="block text-xs text-bata-suave">
                     Stock {formatQuantity(producto.stock)}
                   </span>
                 </span>
                 <span className="font-mono whitespace-nowrap">
-                  {formatARS(producto.priceCents)}
+                  {formatPesos(producto.priceCents)}
                 </span>
               </button>
             ))}
             {!query && (results.data?.length ?? 0) > 0 && (
-              <p className="p-4 text-sm text-bata/70">
+              <p className="p-4 text-sm text-bata-suave">
                 Escribí para buscar entre todos los productos.
               </p>
             )}
@@ -453,7 +524,7 @@ export function VentaScreen({
           />
         )}
         {mode === 'cancel' && (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-probeta p-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-panel-alto p-4">
             <p className="font-semibold">¿Cancelar esta venta?</p>
             <Button
               variant="warning"
@@ -467,6 +538,7 @@ export function VentaScreen({
               Sí, cancelar
             </Button>
             <Button
+              variant="secondary"
               onClick={() => {
                 setMode('sale');
                 focusSearch();
@@ -477,58 +549,96 @@ export function VentaScreen({
           </div>
         )}
         {cart.items.length === 0 ? (
-          <p className="py-16 text-center text-bata/60">Escaneá el primer producto.</p>
+          <p className="rounded-2xl bg-panel px-6 py-16 text-center text-lg text-bata-suave">
+            Escaneá el primer producto.
+          </p>
         ) : (
-          <ul className="space-y-2">
+          <ul
+            aria-label="Carrito"
+            className="divide-y divide-linea rounded-2xl bg-panel md:min-h-38 md:overflow-y-auto"
+          >
             {cart.items.map((item, index) => (
               <li
                 key={item.productoId}
-                className={`flex flex-wrap items-center gap-2 rounded-xl p-2 ring-1 ${item === selected ? 'bg-probeta/50 ring-reactivo' : 'ring-probeta'}`}
+                ref={item === selected ? selectedRef : undefined}
+                className={`flex flex-wrap items-center gap-x-4 gap-y-2 py-3 pr-3 pl-4 lg:pl-5 ${item === selected ? 'bg-panel-alto' : ''}`}
                 onClick={() => setCart((current) => ({ ...current, selectedId: item.productoId }))}
               >
-                <div className="min-w-40 flex-1 px-2">
-                  <p className="font-semibold">{item.name}</p>
-                  <p className="font-mono text-sm text-bata/70">
-                    {formatARS(item.unitPriceCents)}
+                <div className="min-w-40 flex-1">
+                  <p className="text-lg leading-tight font-semibold">{item.name}</p>
+                  <p className="font-mono text-sm text-bata-suave">
+                    {formatPesos(item.unitPriceCents)} c/u
                     {(sale.lines[index]?.discountCents ?? 0) > 0 && (
                       <span className="text-alerta">
                         {' '}
-                        − {formatARS(sale.lines[index]?.discountCents ?? 0)}
+                        − {formatPesos(sale.lines[index]?.discountCents ?? 0)}
                       </span>
                     )}
                   </p>
                 </div>
-                <fieldset disabled={isLocked} className="flex items-center gap-1">
-                  <QuantityInput
-                    item={item}
-                    onChange={(quantity) =>
-                      setCart((current) => updateItem(current, item.productoId, { quantity }))
-                    }
-                    onDone={focusSearch}
-                  />
-                  <Button
-                    variant="secondary"
+                <div className="flex flex-1 items-center justify-between gap-2 sm:flex-none sm:gap-4">
+                  <fieldset
+                    disabled={isLocked}
+                    className="flex items-center rounded-control bg-tinta"
+                  >
+                    <StepButton item={item} step={-1} onStep={step} />
+                    <QuantityInput
+                      item={item}
+                      onChange={(quantity) =>
+                        setCart((current) => updateItem(current, item.productoId, { quantity }))
+                      }
+                      onDone={focusSearch}
+                    />
+                    <StepButton item={item} step={1} onStep={step} />
+                  </fieldset>
+                  <p className="min-w-24 text-right font-mono text-lg font-medium whitespace-nowrap lg:min-w-29">
+                    {formatPesos(sale.lines[index]?.totalCents ?? 0)}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={isLocked}
                     aria-label={`Quitar ${item.name}`}
+                    className="flex size-12 shrink-0 items-center justify-center rounded-control text-bata-suave enabled:hover:bg-probeta enabled:hover:text-bata disabled:opacity-60"
                     onClick={() => {
                       setCart((current) => removeItem(current, item.productoId));
                       focusSearch();
                     }}
                   >
                     <Icon name="quitar" />
-                  </Button>
-                </fieldset>
-                <p className="ml-auto min-w-32 whitespace-nowrap text-right font-mono text-lg">
-                  {formatARS(sale.lines[index]?.totalCents ?? 0)}
-                </p>
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
         )}
+        <div className="flex shrink-0 flex-wrap gap-2.5">
+          <Button
+            variant="secondary"
+            className="flex items-center gap-2.5"
+            aria-keyshortcuts="F8"
+            disabled={cart.items.length === 0 || isLocked}
+            onClick={() => setMode('discount')}
+          >
+            Hacer un descuento <Kbd>F8</Kbd>
+          </Button>
+          <Button
+            variant="secondary"
+            className="flex items-center gap-2.5"
+            aria-keyshortcuts="Escape"
+            disabled={cart.items.length === 0 || isLocked}
+            onClick={() => setMode('cancel')}
+          >
+            Cancelar la venta <Kbd>Esc</Kbd>
+          </Button>
+        </div>
       </section>
 
-      <aside className="space-y-4 md:sticky md:top-4">
+      <section
+        aria-label="Cobro"
+        className="flex min-w-0 flex-1 flex-col gap-3 bg-panel p-4 xl:gap-4 md:overflow-y-auto lg:p-5"
+      >
         {recoveredId && recoveredId !== qrId && (
-          <Card>
+          <div className="rounded-2xl bg-panel-alto p-4">
             <p className="mb-3 font-semibold">Quedó un QR sin terminar en esta caja</p>
             <CobroQr
               id={recoveredId}
@@ -542,18 +652,14 @@ export function VentaScreen({
               leaveLabel="Seguir vendiendo"
               isLeavable
             />
-          </Card>
+          </div>
         )}
-        <Card>
-          {lastSale && cart.items.length === 0 ? (
-            <div role="status" className="space-y-3">
-              <p className="font-bold text-reactivo">Venta N.º {lastSale.number} cobrada</p>
-              <p className="font-mono text-2xl">{formatARS(lastSale.totalCents)}</p>
-              {lastSale.changeCents > 0 && (
-                <p className="text-2xl font-bold">
-                  Vuelto <span className="font-mono">{formatARS(lastSale.changeCents)}</span>
-                </p>
-              )}
+        {lastSale && cart.items.length === 0 ? (
+          <>
+            <div role="status" className="space-y-4">
+              <p className="text-lg font-bold text-reactivo">Venta N.º {lastSale.number} cobrada</p>
+              <BigTotal cents={lastSale.totalCents} />
+              {lastSale.changeCents > 0 && <Vuelto cents={lastSale.changeCents} />}
               <FacturaStatus venta={lastSale} isWaiting={waitingId === lastSale.id} />
               <Button
                 className="w-full"
@@ -564,110 +670,87 @@ export function VentaScreen({
                 Imprimir ticket
               </Button>
             </div>
-          ) : (
-            <div className="space-y-3">
+            <div className="mt-auto">{printOption}</div>
+          </>
+        ) : (
+          <>
+            <div>
+              <p className="flex justify-between text-bata-media">
+                <span>Total</span>
+                <span>{unitsText(cart.items)}</span>
+              </p>
+              <BigTotal cents={sale.totalCents} />
               {sale.discountCents > 0 && (
-                <p className="flex justify-between text-sm">
+                <p className="flex justify-between text-sm text-bata-media">
                   <span>Descuento</span>
-                  <span className="font-mono text-alerta">− {formatARS(sale.discountCents)}</span>
+                  <span className="font-mono text-alerta">− {formatPesos(sale.discountCents)}</span>
                 </p>
               )}
-              <div>
-                <p className="text-sm text-bata/70">Total</p>
-                <p className="font-mono text-3xl font-bold">{formatARS(sale.totalCents)}</p>
-              </div>
-              {needsCustomer && !isLocked && (
-                <>
-                  <p className="text-sm text-alerta">
-                    Por el importe, la factura lleva el documento del cliente.
-                  </p>
-                  <CustomerFields value={customer} onChange={setCustomer} />
-                </>
-              )}
-              {qrId ? (
-                <CobroQr
-                  key={qrId}
-                  id={qrId}
-                  onPaid={({ venta }) => venta && finishSale(venta)}
-                  onBack={unlock}
-                  onRetry={() => {
-                    if (cart.pending) {
-                      send({ ...cart.pending, requestId: crypto.randomUUID() }, true);
-                    }
-                  }}
-                  onDiscard={() => {
-                    setCart(EMPTY_CART);
-                    setCustomer(NO_CUSTOMER);
-                    focusSearch();
-                  }}
-                />
-              ) : isUnconfirmed ? (
-                <div role="alert" className="space-y-3">
-                  <p className="font-semibold text-alerta">
-                    No sabemos si la venta se guardó. Reintentá: no se cobra dos veces.
-                  </p>
-                  <Button
-                    className="w-full"
-                    onClick={() => cart.pending && send(cart.pending, Boolean(cart.qr))}
-                  >
-                    Reintentar
-                  </Button>
-                  <Button
-                    className="w-full"
-                    variant="secondary"
-                    onClick={() => {
-                      charge.reset();
-                      unlock('Revisá en "Ventas" que no haya quedado guardada.');
-                    }}
-                  >
-                    Volver al carrito
-                  </Button>
-                </div>
-              ) : (
-                <Cobro
-                  // Otra venta arranca con el medio de pago en cero.
-                  key={cart.items.length === 0 ? 'vacio' : 'venta'}
-                  totalCents={sale.totalCents}
-                  isPending={charge.isPending}
-                  isQrAutomatic={status.isQrAutomatic}
-                  onCharge={onCharge}
-                />
-              )}
-              {!isUnconfirmed && !qrId && <ErrorText error={charge.error} />}
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  variant="secondary"
-                  className="px-1! text-sm"
-                  disabled={cart.items.length === 0 || isLocked}
-                  onClick={() => setMode('discount')}
-                >
-                  Descuento (F8)
-                </Button>
-                <Button
-                  variant="secondary"
-                  className="px-1! text-sm"
-                  disabled={cart.items.length === 0 || isLocked}
-                  onClick={() => setMode('cancel')}
-                >
-                  Cancelar (Esc)
-                </Button>
-              </div>
             </div>
-          )}
-          <label className="mt-4 flex min-h-12 items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              className="size-5 accent-reactivo"
-              checked={autoPrint}
-              onChange={(event) => {
-                setAutoPrint(event.target.checked);
-                localStorage.setItem(AUTO_PRINT_KEY, event.target.checked ? '1' : '0');
-              }}
-            />
-            Imprimir siempre el ticket
-          </label>
-        </Card>
-      </aside>
+            {needsCustomer && !isLocked && (
+              <>
+                <p className="text-sm text-alerta">
+                  Por el importe, la factura lleva el documento del cliente.
+                </p>
+                <CustomerFields value={customer} onChange={setCustomer} />
+              </>
+            )}
+            {qrId ? (
+              <CobroQr
+                key={qrId}
+                id={qrId}
+                onPaid={({ venta }) => venta && finishSale(venta)}
+                onBack={unlock}
+                onRetry={() => {
+                  if (cart.pending) {
+                    send({ ...cart.pending, requestId: crypto.randomUUID() }, true);
+                  }
+                }}
+                onDiscard={() => {
+                  setCart(EMPTY_CART);
+                  setCustomer(NO_CUSTOMER);
+                  focusSearch();
+                }}
+              />
+            ) : isUnconfirmed ? (
+              <div role="alert" className="space-y-3">
+                <p className="font-semibold text-alerta">
+                  No sabemos si la venta se guardó. Reintentá: no se cobra dos veces.
+                </p>
+                <Button
+                  className="w-full"
+                  onClick={() => cart.pending && send(cart.pending, Boolean(cart.qr))}
+                >
+                  Reintentar
+                </Button>
+                <Button
+                  className="w-full"
+                  variant="secondary"
+                  onClick={() => {
+                    charge.reset();
+                    unlock('Revisá en "Ventas del turno" que no haya quedado guardada.');
+                  }}
+                >
+                  Volver al carrito
+                </Button>
+              </div>
+            ) : (
+              <Cobro
+                // Otra venta arranca con el medio de pago en cero.
+                key={cart.items.length === 0 ? 'vacio' : 'venta'}
+                totalCents={sale.totalCents}
+                isPending={charge.isPending}
+                isQrAutomatic={status.isQrAutomatic}
+                onCharge={onCharge}
+              >
+                {!isUnconfirmed && <ErrorText error={charge.error} />}
+                {printOption}
+              </Cobro>
+            )}
+            {(isUnconfirmed || qrId) && <div className="mt-auto">{printOption}</div>}
+          </>
+        )}
+      </section>
     </div>
   );
 }

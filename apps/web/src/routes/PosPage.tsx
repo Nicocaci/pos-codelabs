@@ -1,10 +1,11 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import type { TurnoSummary, Venta } from '@codelabs-pos/shared';
-import { Link } from 'react-router';
+import type { PosStatus, TurnoSummary, Venta } from '@codelabs-pos/shared';
 import { canUseAdmin, useSession } from '../auth/session';
+import { Logo } from '../components/icons';
 import { LogoutButton } from '../components/LogoutButton';
 import { PinSwitch } from '../components/PinSwitch';
-import { Button, ErrorText } from '../components/ui';
+import { Button, ErrorText, LinkButton } from '../components/ui';
+import { relativeMoment } from '../lib/dates';
 import { useHotkeys } from '../pos/hotkeys';
 import { Movimientos } from '../pos/Movimientos';
 import { TicketCierre, TicketMovimiento } from '../pos/TicketCaja';
@@ -15,6 +16,10 @@ import { VentasTurno } from '../pos/VentasTurno';
 import { VentaScreen } from '../pos/VentaScreen';
 
 type View = 'venta' | 'ventas' | 'movimientos' | 'cierre' | 'caja' | 'pin';
+
+/** "abierta desde las 08:02", "abierta desde ayer a las 22:10" o "cerrada". */
+const turnoText = (turno: PosStatus['turno']) =>
+  turno ? `abierta desde ${relativeMoment(turno.openedAt).replace(/^hoy a /, '')}` : 'cerrada';
 
 function Terminal() {
   const session = useSession();
@@ -47,7 +52,12 @@ function Terminal() {
         />
       );
     }
-    if (!status) return query.error ? <ErrorText error={query.error} /> : <p>Cargando…</p>;
+    if (!status)
+      return query.error ? (
+        <ErrorText error={query.error} />
+      ) : (
+        <p className="text-bata-suave">Cargando…</p>
+      );
     if (view === 'caja' || !status.caja) {
       return (
         <ElegirCaja
@@ -96,53 +106,74 @@ function Terminal() {
     );
   };
 
+  const isSelling = view === 'venta' && isOpen;
+  const canChangeCaja = session.canChangeSucursal || (status?.cajas.length ?? 0) > 1;
+
   return (
-    <div className="mx-auto flex min-h-full max-w-7xl flex-col gap-4 p-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-sm text-bata/70">
-            {session.comercio.name} · {session.sucursal.name}
-            {status?.caja && ` · ${status.caja.name}`}
-          </p>
-          <h1 className="text-xl font-bold">Atiende {session.user.name}</h1>
+    // Desde tablet, la caja ocupa justo la ventana y se desplaza cada parte por su lado.
+    <div className="flex min-h-dvh flex-col md:h-dvh">
+      <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 border-b border-linea bg-menu px-4 py-2.5 lg:px-6">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <Logo className="size-7.5" />
+          <div className="min-w-0">
+            <h1 className="text-lg leading-tight font-bold">{status?.caja?.name ?? 'Caja'}</h1>
+            <p className="text-sm text-bata-suave">
+              {session.sucursal.name}
+              {status?.caja && `, ${turnoText(isOpen ? status.turno : null)}`}
+            </p>
+          </div>
         </div>
-        <nav className="flex flex-wrap items-center gap-2">
+        <nav aria-label="Caja" className="flex flex-wrap items-center gap-1 text-cuerpo">
           {view !== 'venta' && !closed && (
-            <Button onClick={() => openSale()}>Volver a vender</Button>
+            <Button variant="secondary" onClick={() => openSale()}>
+              Volver a vender
+            </Button>
           )}
-          {isOpen && view === 'venta' && (
+          {isSelling && (
             <>
-              <Button variant="secondary" onClick={() => setView('ventas')}>
-                Ventas
+              <Button variant="ghost" className="px-3!" onClick={() => setView('ventas')}>
+                Ventas del turno
               </Button>
-              <Button variant="secondary" onClick={() => setView('movimientos')}>
-                Ingreso / Retiro
+              <Button variant="ghost" className="px-3!" onClick={() => setView('movimientos')}>
+                Ingresos y retiros
               </Button>
-              <Button variant="secondary" onClick={() => setView('cierre')}>
+              <Button variant="ghost" className="px-3!" onClick={() => setView('cierre')}>
                 Cerrar caja
               </Button>
             </>
           )}
-          {view === 'venta' &&
-            !closed &&
-            (session.canChangeSucursal || (status?.cajas.length ?? 0) > 1) && (
-              <Button variant="secondary" onClick={() => setView('caja')}>
-                Cambiar caja
-              </Button>
-            )}
-          <Button variant="secondary" onClick={() => setView('pin')}>
-            Cambiar cajero
-          </Button>
-          <Link
-            to={canUseAdmin(session) ? '/admin' : '/login'}
-            className="flex min-h-12 items-center rounded-xl px-3 underline"
+          {view === 'venta' && !closed && canChangeCaja && (
+            <Button variant="ghost" className="px-3!" onClick={() => setView('caja')}>
+              Cambiar caja
+            </Button>
+          )}
+          {canUseAdmin(session) && (
+            <LinkButton variant="ghost" className="px-3!" to="/admin">
+              Ir al panel
+            </LinkButton>
+          )}
+          {session.isPinMode && (
+            <LinkButton variant="ghost" className="px-3!" to="/login">
+              Entrar con contraseña
+            </LinkButton>
+          )}
+          <button
+            type="button"
+            className="min-h-12 rounded-control bg-probeta px-4 font-semibold hover:brightness-110"
+            onClick={() => setView('pin')}
           >
-            Panel
-          </Link>
-          <LogoutButton />
+            {session.user.name}, cambiar cajero
+          </button>
+          <LogoutButton variant="ghost" />
         </nav>
       </header>
-      <main>{renderView()}</main>
+      {isSelling ? (
+        <main className="flex min-h-0 flex-1 flex-col">{renderView()}</main>
+      ) : (
+        <main className="min-h-0 flex-1 md:overflow-y-auto">
+          <div className="mx-auto max-w-7xl p-4 lg:p-6">{renderView()}</div>
+        </main>
+      )}
       {toPrint && (
         <TicketPrinter widthMm={status?.ticketWidthMm ?? 80} onDone={endPrint}>
           {toPrint}

@@ -3,10 +3,12 @@ import {
   formatQuantity,
   milliToQuantity,
   quantityToMilli,
+  SaleQuantitySchema,
   type CreateVentaInput,
   type Discount,
   type PosProducto,
 } from '@codelabs-pos/shared';
+import { plural } from '../lib/forms';
 
 export interface CartItem {
   productoId: string;
@@ -95,6 +97,23 @@ export function refreshCart(
     }
   }
   return { cart: next, changes };
+}
+
+/** Suma o resta uno. null si la cantidad que queda no se puede vender. */
+export function stepQuantity(item: CartItem, step: 1 | -1): string | null {
+  const milli = quantityToMilli(item.quantity) + BigInt(step) * 1000n;
+  if (milli <= 0n) return null;
+  const result = SaleQuantitySchema.safeParse(milliToQuantity(milli));
+  return result.success ? result.data : null;
+}
+
+/** "5 unidades"; con cantidades por peso, cuántos productos distintos hay. */
+export function unitsText(items: CartItem[]): string {
+  if (items.length === 0) return '';
+  const milli = items.reduce((sum, item) => sum + quantityToMilli(item.quantity), 0n);
+  return items.some((item) => quantityToMilli(item.quantity) % 1000n !== 0n)
+    ? plural(items.length, 'producto', 'productos')
+    : plural(Number(milli / 1000n), 'unidad', 'unidades');
 }
 
 export const quantityLabel = (item: CartItem) => formatQuantity(item.quantity);

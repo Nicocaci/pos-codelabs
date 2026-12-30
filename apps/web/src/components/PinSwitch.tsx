@@ -94,7 +94,7 @@ export function PinSwitch({ onClose }: { onClose: () => void }) {
         <div className="space-y-4">
           <h2 className="text-xl font-bold">¿Quién atiende?</h2>
           <ErrorText error={users.error} />
-          {users.isPending && <p>Cargando…</p>}
+          {users.isPending && <p className="text-bata-suave">Cargando…</p>}
           {users.data?.length === 0 && (
             <p>Todavía no hay empleados con PIN. Cargalos desde el panel.</p>
           )}
