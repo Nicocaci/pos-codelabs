@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inicio en el celular</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>body{margin:0}a{color:#FFB84D}a:hover{color:#FFDCA3}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; background: #0C1618; color: #EEF3F0; font-family: 'Space Grotesk', sans-serif; font-size: 16px; line-height: 1.4">
+<header style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; background: #101D1F">
+<div><div style="font-weight: 700; line-height: 1.2">Kiosco Demo</div><div style="font-size: 14px; color: #A9B8B4">Casa central</div></div>
+<div aria-hidden="true" style="width: 40px; height: 40px; border-radius: 50%; background: #2A4B4A; display: flex; align-items: center; justify-content: center; font-weight: 700">A</div>
+</header>
+<main style="flex: 1 1 auto; min-height: 0; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div><h1 style="margin: 0; font-size: 26px; line-height: 1.2">Hoy en el kiosco</h1><p style="margin: 2px 0 0; color: #A9B8B4">Miércoles 30 de diciembre</p></div>
+<div style="padding: 12px 16px; border-radius: 12px; background: #2B2A1E; color: #FFDCA3">ARCA rechazó 1 factura. <a href="#revisar" style="font-weight: 600">Revisar</a></div>
+<section aria-label="Ventas de hoy" style="border-radius: 16px; background: #142425; overflow: hidden">
+<div style="padding: 18px 20px; background: #1C3435"><div style="color: #C3D0CC">Vendido hoy</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 40px; line-height: 1.2; font-weight: 700; letter-spacing: -0.03em; white-space: nowrap">$ 184.140</div><div style="color: #C3D0CC">Ayer: <span style="font-family: 'JetBrains Mono', monospace">$ 171.200</span></div></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))"><div style="padding: 14px 20px"><div style="color: #A9B8B4; font-size: 15px">Ventas</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 22px">62</div></div><div style="padding: 14px 20px"><div style="color: #A9B8B4; font-size: 15px">Ticket promedio</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 22px">$ 2.970</div></div></div>
+</section>
+<section style="padding: 18px 20px; border-radius: 16px; background: #142425; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 18px">Cómo pagaron hoy</h2>
+<div style="display: flex; justify-content: space-between"><span>Efectivo</span><span style="font-family: 'JetBrains Mono', monospace">$ 78.400</span></div>
+<div style="display: flex; justify-content: space-between"><span>QR de Mercado Pago</span><span style="font-family: 'JetBrains Mono', monospace">$ 64.900</span></div>
+<div style="display: flex; justify-content: space-between"><span>Débito</span><span style="font-family: 'JetBrains Mono', monospace">$ 27.140</span></div>
+<div style="display: flex; justify-content: space-between"><span>Otros</span><span style="font-family: 'JetBrains Mono', monospace">$ 13.700</span></div>
+</section>
+</main>
+<nav aria-label="Menú" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 8px 8px 20px; background: #101D1F; border-top: 1px solid #1F3536">
+<sc-for list="{{tabs}}" as="tab" hint-placeholder-count="4">
+<button type="button" style="min-height: 56px; border: 0; background: transparent; color: {{tab.color}}; font: inherit; font-size: 13px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{tab.d}}"></path></svg>{{tab.nombre}}</button>
+</sc-for>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { tabs: [['Inicio', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z'], ['Reportes', 'M5 20V11M12 20V4M19 20v-6'], ['Productos', 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'], ['Más', 'M4 7h16M4 12h16M4 17h16']].map(([nombre, d], i) => ({ nombre, d, color: i === 0 ? '#3EE6A0' : '#A9B8B4' })) };
+  }
+}
+</script>
+</body>
+</html>

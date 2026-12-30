@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Caja</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#0C1618}
+a{color:#EEF3F0}a:hover{color:#3EE6A0}
+kbd{font-family:'JetBrains Mono',monospace;font-size:12px;padding:2px 6px;border-radius:5px;background:#0C1618;color:#C3D0CC}
+</style>
+</helmet>
+<div style="min-height: 768px; box-sizing: border-box; display: flex; flex-direction: column; background: #0C1618; color: #EEF3F0; font-family: 'Space Grotesk', sans-serif; font-size: 16px; line-height: 1.35">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 10px 24px; background: #101D1F; border-bottom: 1px solid #1F3536">
+<div style="display: flex; align-items: center; gap: 14px">
+<svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="#3EE6A0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4h10M13 4v8L5.500 25a2 2 0 0 0 1.800 3h17.400a2 2 0 0 0 1.800-3L19 12V4"></path><path d="M13.500 18 11 21l2.500 3M18.500 18 21 21l-2.500 3"></path></svg>
+<div><h1 style="margin: 0; font-size: 17px; line-height: 1.2">Caja 1</h1><div style="font-size: 14px; color: #A9B8B4">Casa central, abierta desde las 08:02</div></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px">
+<button type="button" style="min-height: 48px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: #D3DDD9; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Ventas del turno</button>
+<button type="button" style="min-height: 48px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: #D3DDD9; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Ingresos y retiros</button>
+<button type="button" style="min-height: 48px; padding: 0 14px; border: 0; border-radius: 10px; background: transparent; color: #D3DDD9; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Cerrar caja</button>
+<a href="Main.dc.html" style="display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 10px; font-size: 15px; font-weight: 600; text-decoration: none">Ir al panel</a>
+<button type="button" style="min-height: 48px; padding: 0 16px; border: 0; border-radius: 10px; background: #2A4B4A; color: #EEF3F0; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Carla, cambiar cajero</button>
+</div>
+</header>
+
+<div style="flex: 1 1 auto; display: flex; flex-wrap: wrap">
+<main style="flex: 999 1 520px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<label style="display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 0 20px; border-radius: 14px; border: 2px solid #3EE6A0; background: #101D1F">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3EE6A0" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M16.500 9v6"></path></svg>
+<input type="text" aria-label="Escaneá o buscá un producto" placeholder="Escaneá o buscá un producto" style="flex: 1 1 auto; min-width: 0; height: 60px; border: 0; outline: 0; background: transparent; color: #EEF3F0; font: inherit; font-size: 20px">
+<kbd>F2</kbd>
+</label>
+
+<div style="display: flex; flex-direction: column; border-radius: 14px; background: #142425; overflow: hidden">
+<sc-for list="{{lineas}}" as="linea" hint-placeholder-count="4">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 16px 14px 20px; border-bottom: 1px solid #1F3536; background: {{linea.fondo}}">
+<div style="flex: 1 1 200px; min-width: 0"><div style="font-size: 17px; font-weight: 600">{{linea.nombre}}</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 14px; color: #A9B8B4">{{linea.unitario}} c/u</div></div>
+<div style="display: flex; align-items: center; border-radius: 10px; background: #0C1618">
+<button type="button" onClick="{{linea.restar}}" aria-label="Restar uno" style="width: 48px; height: 48px; border: 0; background: transparent; color: #EEF3F0; font-size: 22px; cursor: pointer">−</button>
+<span style="min-width: 34px; text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700">{{linea.cantidad}}</span>
+<button type="button" onClick="{{linea.sumar}}" aria-label="Sumar uno" style="width: 48px; height: 48px; border: 0; background: transparent; color: #EEF3F0; font-size: 22px; cursor: pointer">+</button>
+</div>
+<div style="min-width: 116px; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 19px; font-weight: 500; white-space: nowrap">{{linea.total}}</div>
+<button type="button" onClick="{{linea.quitar}}" aria-label="Quitar el producto" style="width: 48px; height: 48px; border: 0; border-radius: 10px; background: transparent; color: #A9B8B4; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"></path></svg></button>
+</div>
+</sc-for>
+<sc-if value="{{vacio}}" hint-placeholder-val="{{ false }}"><div style="padding: 64px 24px; text-align: center; color: #A9B8B4; font-size: 18px">Escaneá el primer producto.</div></sc-if>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" style="min-height: 48px; padding: 0 18px; border-radius: 10px; border: 1px solid #2A4B4A; background: transparent; color: #EEF3F0; font: inherit; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 10px">Hacer un descuento <kbd>F8</kbd></button>
+<button type="button" onClick="{{cancelar}}" style="min-height: 48px; padding: 0 18px; border-radius: 10px; border: 1px solid #2A4B4A; background: transparent; color: #EEF3F0; font: inherit; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 10px">Cancelar la venta <kbd>Esc</kbd></button>
+</div>
+</main>
+
+<section aria-label="Cobro" style="flex: 1 1 430px; box-sizing: border-box; padding: 24px 24px; background: #142425; display: flex; flex-direction: column; gap: 20px">
+<div>
+<div style="display: flex; justify-content: space-between; color: #C3D0CC"><span>Total</span><span>{{unidades}}</span></div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 52px; line-height: 1.15; font-weight: 700; letter-spacing: -0.04em; white-space: nowrap">{{total}}</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px" aria-label="Medio de pago" role="group">
+<sc-for list="{{medios}}" as="medio" hint-placeholder-count="6">
+<button type="button" onClick="{{medio.elegir}}" aria-pressed="{{medio.activo}}" style="min-height: 60px; padding: 0 2px; border-radius: 10px; border: 2px solid {{medio.borde}}; background: {{medio.fondo}}; color: {{medio.color}}; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">{{medio.nombre}}</button>
+</sc-for>
+</div>
+<sc-if value="{{esEfectivo}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="color: #C3D0CC">¿Con cuánto paga?</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{billetes}}" as="billete" hint-placeholder-count="4">
+<button type="button" onClick="{{billete.elegir}}" aria-pressed="{{billete.activo}}" style="min-height: 52px; padding: 0 2px; border-radius: 10px; border: 2px solid {{billete.borde}}; background: #0C1618; color: #EEF3F0; font-family: 'JetBrains Mono', monospace; font-size: 15px; letter-spacing: -0.06em; font-weight: 500; white-space: nowrap; cursor: pointer">{{billete.nombre}}</button>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 6px"><span style="font-size: 18px; font-weight: 600">Vuelto</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 30px; font-weight: 700; color: #FFB84D; white-space: nowrap">{{vuelto}}</span></div>
+</div>
+</sc-if>
+<sc-if value="{{esQr}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; color: #C3D0CC">El QR sale con el importe exacto. Cuando el cliente paga, la venta se guarda sola.</p></sc-if>
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 14px">
+<label style="display: flex; align-items: center; gap: 12px; min-height: 44px; color: #D3DDD9"><input type="checkbox" checked="{{true}}" style="width: 22px; height: 22px; accent-color: #3EE6A0">Imprimir siempre el ticket</label>
+<button type="button" style="min-height: 72px; border: 0; border-radius: 14px; background: #3EE6A0; color: #0C1618; font: inherit; font-size: 22px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 14px">{{accion}} <kbd style="background: #1FA774; color: #0C1618; font-size: 14px; font-weight: 700">F9</kbd></button>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  state = {
+    carrito: [
+      { nombre: 'Gaseosa cola 1,5 L', precio: 3200, n: 1 },
+      { nombre: 'Alfajor triple chocolate', precio: 1200, n: 2 },
+      { nombre: 'Papas fritas 80 g', precio: 2100, n: 1 },
+      { nombre: 'Agua mineral 500 ml', precio: 1100, n: 1 },
+    ],
+    medio: 'Efectivo', paga: 10000,
+  };
+  renderVals() {
+    const { carrito, medio, paga } = this.state;
+    const pesos = (n) => '$ ' + String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+    const total = carrito.reduce((s, l) => s + l.precio * l.n, 0);
+    const unidades = carrito.reduce((s, l) => s + l.n, 0);
+    const cambiar = (i, d) => () => this.setState((s) => ({ carrito: s.carrito.map((l, j) => (j === i ? { ...l, n: Math.max(1, l.n + d) } : l)) }));
+    const opciones = [['Justo', 0], ...[5000, 10000, 20000, 50000, 100000].filter((b) => b > total).slice(0, 3).map((b) => [pesos(b), b])];
+    const pago = opciones.some(([, v]) => v === paga) ? paga : 0;
+    return {
+      total: pesos(total), unidades: unidades === 1 ? '1 unidad' : unidades + ' unidades', vacio: carrito.length === 0,
+      lineas: carrito.map((l, i) => ({
+        nombre: l.nombre, unitario: pesos(l.precio), cantidad: l.n, total: pesos(l.precio * l.n),
+        fondo: i === carrito.length - 1 ? '#1C3435' : 'transparent',
+        sumar: cambiar(i, 1), restar: cambiar(i, -1),
+        quitar: () => this.setState((s) => ({ carrito: s.carrito.filter((_, j) => j !== i) })),
+      })),
+      cancelar: () => this.setState({ carrito: [] }),
+      medios: ['Efectivo', 'QR', 'Débito', 'Crédito', 'Transferencia', 'Combinar'].map((nombre) => {
+        const on = nombre === medio;
+        return { nombre, activo: on, elegir: () => this.setState({ medio: nombre }), borde: on ? '#3EE6A0' : 'transparent', fondo: on ? '#1D4A3C' : '#223A3B', color: on ? '#EEF3F0' : '#D3DDD9' };
+      }),
+      billetes: opciones.map(([nombre, v]) => ({ nombre, activo: v === pago, elegir: () => this.setState({ paga: v }), borde: v === pago ? '#3EE6A0' : '#2A4B4A' })),
+      vuelto: pesos(pago > total ? pago - total : 0),
+      esEfectivo: medio === 'Efectivo', esQr: medio === 'QR',
+      accion: medio === 'QR' ? 'Mostrar QR' : 'Cobrar ' + pesos(total),
+    };
+  }
+}
+</script>
+</body>
+</html>

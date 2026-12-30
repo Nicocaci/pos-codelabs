@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Menú lateral</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div id="menu" style="width: {{ancho}}; min-height: {{alto}}; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 16px; background: #101D1F; color: #EEF3F0; font-family: 'Space Grotesk', sans-serif; font-size: 15px">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px; flex-wrap: wrap">
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#3EE6A0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4h10M13 4v8L5.5 25a2 2 0 0 0 1.8 3h17.4a2 2 0 0 0 1.8-3L19 12V4"></path><path d="M13.5 18 11 21l2.500 3M18.500 18 21 21l-2.500 3"></path></svg>
+<sc-if value="{{abierto}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1 1 0; min-width: 0">
+<div style="font-weight: 700; font-size: 16px; line-height: 1.2">Kiosco Demo</div>
+<div style="font-size: 13px; color: #A9B8B4">Casa central</div>
+</div>
+</sc-if>
+<button type="button" onClick="{{alternar}}" aria-label="{{etiqueta}}" style="width: 44px; height: 44px; margin-right: -8px; border: 0; border-radius: 10px; background: transparent; color: #A9B8B4; cursor: pointer; display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM9.500 5v14"></path></svg>
+</button>
+</div>
+<a href="Caja.dc.html" aria-label="Ir a la caja" style="display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; border-radius: 10px; background: #3EE6A0; color: #0C1618; font-weight: 700; text-decoration: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16v9H4zM7 11V4h10v7M8 15h.01M12 15h.01M16 15h.01"></path></svg>
+<sc-if value="{{abierto}}" hint-placeholder-val="{{ true }}"><span>Ir a la caja</span></sc-if>
+</a>
+<nav aria-label="Panel" style="display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto">
+<sc-for list="{{items}}" as="item" hint-placeholder-count="7">
+<div>
+<sc-if value="{{item.esLink}}" hint-placeholder-val="{{ true }}">
+<a href="{{item.href}}" aria-label="{{item.nombre}}" style="position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: {{item.color}}; background: {{item.fondo}}; font-weight: {{item.peso}}">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="{{item.d}}"></path></svg>
+<sc-if value="{{abierto}}" hint-placeholder-val="{{ true }}"><span style="flex: 1 1 auto">{{item.nombre}}</span></sc-if>
+<sc-if value="{{item.punto}}" hint-placeholder-val="{{ false }}"><span aria-label="{{item.avisoTexto}}" style="position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: #FFB84D"></span></sc-if>
+<sc-if value="{{item.numero}}" hint-placeholder-val="{{ false }}"><span aria-label="{{item.avisoTexto}}" style="min-width: 22px; height: 22px; border-radius: 11px; background: #FFB84D; color: #0C1618; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{item.aviso}}</span></sc-if>
+</a>
+</sc-if>
+<sc-if value="{{item.esGrupo}}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{item.tocar}}" aria-label="{{item.nombre}}" aria-expanded="{{item.expandido}}" style="width: 100%; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; cursor: pointer; font: inherit; text-align: left; color: {{item.color}}; background: transparent; font-weight: {{item.peso}}">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="{{item.d}}"></path></svg>
+<sc-if value="{{abierto}}" hint-placeholder-val="{{ true }}"><span style="flex: 1 1 auto">{{item.nombre}}</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{item.flecha}}"></path></svg></sc-if>
+</button>
+<sc-if value="{{item.expandido}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px 21px; padding-left: 11px; border-left: 1px solid #2A4B4A">
+<sc-for list="{{item.hijos}}" as="hijo" hint-placeholder-count="5">
+<a href="{{hijo.href}}" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; text-decoration: none; color: {{hijo.color}}; background: {{hijo.fondo}}; font-weight: {{hijo.peso}}">{{hijo.nombre}}</a>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+</div>
+</sc-for>
+</nav>
+<div style="display: flex; align-items: center; gap: 10px; padding: 14px 6px 0; border-top: 1px solid #1F3536; flex-wrap: wrap">
+<div aria-hidden="true" style="width: 36px; height: 36px; border-radius: 50%; background: #2A4B4A; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">A</div>
+<sc-if value="{{abierto}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1 1 0; min-width: 0"><div style="font-weight: 600; line-height: 1.2">Ana</div><div style="font-size: 13px; color: #A9B8B4">Dueña</div></div>
+<button type="button" aria-label="Salir" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: #A9B8B4; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9"></path></svg></button>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["inicio","reportes","productos","facturacion"],"default":"inicio"},"achicado":{"editor":"boolean","default":false},"alto":{"editor":null,"default":"768px"},"$preview":{"width":248,"height":768}}'>
+class Component extends DCLogic {
+  state = { abierto: undefined, grupo: undefined };
+  renderVals() {
+    const activo = this.props.active ?? 'inicio';
+    const abierto = this.state.abierto ?? !(this.props.achicado ?? false);
+    const catalogo = ['productos', 'aumentos', 'importar', 'rubros', 'proveedores'];
+    const grupo = this.state.grupo === undefined ? (catalogo.includes(activo) ? 'catalogo' : null) : this.state.grupo;
+    const look = (on) => ({ color: on ? '#3EE6A0' : '#D3DDD9', fondo: on ? '#1C3435' : 'transparent', peso: on ? 700 : 500 });
+    const link = (id, nombre, d, href, aviso, avisoTexto) => ({ id, nombre, d, href: href || '#menu', aviso, avisoTexto, numero: !!aviso && abierto, punto: !!aviso && !abierto, esLink: true, esGrupo: false, ...look(id === activo) });
+    const group = (id, nombre, d, hijos) => ({
+      id, nombre, d, esLink: false, esGrupo: true,
+      expandido: abierto && grupo === id,
+      flecha: grupo === id ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6',
+      hijos: hijos.map(([hid, hn, href]) => ({ nombre: hn, href: href || '#menu', ...look(hid === activo) })),
+      ...look(false),
+      color: hijos.some(([hid]) => hid === activo) ? '#EEF3F0' : '#D3DDD9',
+      tocar: () => this.setState({ abierto: true, grupo: abierto && grupo === id ? null : id }),
+    });
+    return {
+      abierto, alto: this.props.alto ?? '768px', ancho: abierto ? '248px' : '72px',
+      etiqueta: abierto ? 'Achicar el menú' : 'Agrandar el menú',
+      alternar: () => this.setState({ abierto: !abierto }),
+      items: [
+        link('inicio', 'Inicio', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', 'Main.dc.html'),
+        link('reportes', 'Reportes', 'M5 20V11M12 20V4M19 20v-6', 'Reportes.dc.html'),
+        link('cierres', 'Cierres de caja', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'),
+        group('catalogo', 'Catálogo', 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', [
+          ['productos', 'Productos', 'Productos.dc.html'], ['aumentos', 'Aumentos'], ['importar', 'Importar'], ['rubros', 'Rubros'], ['proveedores', 'Proveedores'],
+        ]),
+        link('facturacion', 'Facturación', 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', null, '1', '1 comprobante para revisar'),
+        link('mp', 'Mercado Pago', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2z'),
+        group('config', 'Configuración', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', [
+          ['comercio', 'Comercio'], ['sucursales', 'Sucursales'], ['cajas', 'Cajas'], ['empleados', 'Empleados'],
+        ]),
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

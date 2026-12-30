@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Reportes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;background:#0C1618}
+a{color:#3EE6A0}a:hover{color:#8CF2C7}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{padding:11px 0;border-bottom:1px solid #1F3536}
+.t thead th{font-weight:500;font-size:14px;color:#A9B8B4}
+.t tbody th{font-weight:500}
+.t tbody tr:last-child>*{border-bottom:0}
+.t .n{text-align:right;font-family:'JetBrains Mono',monospace;white-space:nowrap}
+.t thead .n{font-family:'Space Grotesk',sans-serif}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1040px; background: #0C1618; color: #EEF3F0; font-family: 'Space Grotesk', sans-serif; font-size: 15px; line-height: 1.4">
+<div style="flex: 0 0 auto; background: #101D1F; border-right: 1px solid #1F3536"><dc-import name="Menu" active="reportes" alto="1040px" hint-size="248px,1040px"></dc-import></div>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 36px 40px; display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em">Reportes</h1>
+<p style="margin: 4px 0 0; color: #A9B8B4">Del jueves 24 al miércoles 30 de diciembre</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<div role="group" aria-label="Período" style="display: flex; flex-wrap: wrap; padding: 4px; border-radius: 12px; background: #142425">
+<sc-for list="{{periodos}}" as="p" hint-placeholder-count="5"><button type="button" aria-pressed="{{p.activo}}" style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 9px; background: {{p.fondo}}; color: {{p.color}}; font: inherit; font-weight: 600; cursor: pointer">{{p.nombre}}</button></sc-for>
+</div>
+<select aria-label="Sucursal" style="min-height: 52px; padding: 0 14px; border-radius: 12px; border: 1px solid #2A4B4A; background: #101D1F; color: #EEF3F0; font: inherit"><option>Casa central</option><option>Todas</option></select>
+</div>
+</header>
+
+<div role="tablist" aria-label="Tipo de reporte" style="display: flex; flex-wrap: wrap; gap: 28px; border-bottom: 1px solid #1F3536">
+<button type="button" role="tab" aria-selected="true" style="min-height: 44px; padding: 0; border: 0; border-bottom: 3px solid #3EE6A0; background: transparent; color: #EEF3F0; font: inherit; font-weight: 700; cursor: pointer">Ventas</button>
+<button type="button" role="tab" aria-selected="false" style="min-height: 44px; padding: 0; border: 0; border-bottom: 3px solid transparent; background: transparent; color: #A9B8B4; font: inherit; font-weight: 600; cursor: pointer">Productos</button>
+<button type="button" role="tab" aria-selected="false" style="min-height: 44px; padding: 0; border: 0; border-bottom: 3px solid transparent; background: transparent; color: #A9B8B4; font: inherit; font-weight: 600; cursor: pointer">Stock negativo (2)</button>
+</div>
+
+<section aria-label="Resumen" style="display: flex; flex-wrap: wrap; border-radius: 16px; background: #142425; overflow: hidden">
+<div style="flex: 2 1 280px; padding: 22px 28px; background: #1C3435"><div style="color: #C3D0CC">Total vendido</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 38px; line-height: 1.25; font-weight: 700; letter-spacing: -0.03em; white-space: nowrap">$ 1.103.790</div><div style="color: #C3D0CC">358 ventas</div></div>
+<div style="flex: 1 1 140px; padding: 22px 20px"><div style="color: #A9B8B4">Ticket promedio</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 22px; line-height: 1.8; white-space: nowrap">$ 3.083,21</div></div>
+<div style="flex: 1 1 120px; padding: 22px 20px"><div style="color: #A9B8B4">Descuentos</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 22px; line-height: 1.8; white-space: nowrap">$ 12.350</div></div>
+<div style="flex: 1 1 100px; padding: 22px 20px"><div style="color: #A9B8B4">Anuladas</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 22px; line-height: 1.8">4</div><div style="font-size: 14px; color: #A9B8B4">$ 9.700</div></div>
+<div style="flex: 1 1 120px; padding: 22px 20px"><div style="color: #A9B8B4">Facturadas</div><div style="font-family: 'JetBrains Mono', monospace; font-size: 22px; line-height: 1.8">355</div><div style="font-size: 14px; color: #FFB84D">2 pendientes, 1 rechazada</div></div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px">
+<section style="flex: 3 1 420px; min-width: 0; box-sizing: border-box; padding: 24px 28px; border-radius: 16px; background: #142425">
+<h2 style="margin: 0 0 16px; font-size: 18px">Por día</h2>
+<div style="display: flex; flex-direction: column; gap: 20px">
+<sc-for list="{{dias}}" as="dia" hint-placeholder-count="7">
+<div style="display: grid; grid-template-columns: 62px minmax(40px, 1fr) 40px 104px; gap: 12px; align-items: center">
+<span style="color: #C3D0CC">{{dia.nombre}}</span>
+<div aria-hidden="true" style="height: 20px"><div style="width: {{dia.ancho}}; height: 20px; border-radius: 0 5px 5px 0; background: {{dia.color}}"></div></div>
+<span style="text-align: right; font-family: 'JetBrains Mono', monospace; color: #A9B8B4">{{dia.ventas}}</span>
+<span style="text-align: right; font-family: 'JetBrains Mono', monospace; white-space: nowrap">{{dia.monto}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+<section style="flex: 2 1 300px; min-width: 0; box-sizing: border-box; padding: 24px 28px 12px; border-radius: 16px; background: #142425">
+<h2 style="margin: 0 0 8px; font-size: 18px">Por medio de pago</h2>
+<table class="t" style="width: 100%; text-align: left">
+<thead><tr><th scope="col" style="width: 58%">Medio</th><th scope="col" class="n" style="width: 42%">Total</th></tr></thead>
+<tbody>
+<tr><th scope="row">Efectivo</th><td class="n">$ 462.300</td></tr>
+<tr><th scope="row">QR confirmado</th><td class="n">$ 371.900</td></tr>
+<tr><th scope="row">Débito</th><td class="n">$ 164.790</td></tr>
+<tr><th scope="row">Crédito</th><td class="n">$ 58.900</td></tr>
+<tr><th scope="row">Transferencia</th><td class="n">$ 27.500</td></tr>
+<tr><th scope="row">QR manual</th><td class="n">$ 18.400</td></tr>
+</tbody>
+</table>
+</section>
+</div>
+
+<section style="box-sizing: border-box; padding: 24px 28px 12px; border-radius: 16px; background: #142425">
+<h2 style="margin: 0 0 8px; font-size: 18px">Por cajero</h2>
+<div style="overflow-x: auto">
+<table class="t" style="width: 100%; min-width: 560px; text-align: left">
+<thead><tr><th scope="col" style="width: 32%">Cajero</th><th scope="col" class="n" style="width: 14%">Ventas</th><th scope="col" class="n" style="width: 20%">Ticket promedio</th><th scope="col" class="n" style="width: 14%">Anuladas</th><th scope="col" class="n" style="width: 20%">Total</th></tr></thead>
+<tbody>
+<tr><th scope="row">Carla</th><td class="n">201</td><td class="n">$ 3.047,01</td><td class="n">1</td><td class="n">$ 612.450</td></tr>
+<tr><th scope="row">Diego</th><td class="n">139</td><td class="n">$ 3.102,45</td><td class="n">3</td><td class="n">$ 431.240</td></tr>
+<tr><th scope="row">Ana</th><td class="n">18</td><td class="n">$ 3.338,89</td><td class="n">0</td><td class="n">$ 60.100</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pesos = (n) => '$ ' + String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+    const dias = [['Mié 30', 184140, 62], ['Mar 29', 171200, 57], ['Lun 28', 162750, 55], ['Dom 27', 148300, 48], ['Sáb 26', 205900, 66], ['Vie 25', 0, 0], ['Jue 24', 231500, 70]];
+    return {
+      dias: dias.map(([nombre, n, ventas], i) => ({ nombre, ventas, monto: pesos(n), ancho: n ? Math.round((n / 231500) * 100) + '%' : '2px', color: i === 0 ? '#3EE6A0' : '#35605E' })),
+      periodos: ['Hoy', 'Ayer', '7 días', 'Este mes', 'Fechas'].map((nombre) => ({ nombre, activo: nombre === '7 días', fondo: nombre === '7 días' ? '#2A4B4A' : 'transparent', color: nombre === '7 días' ? '#EEF3F0' : '#A9B8B4' })),
+    };
+  }
+}
+</script>
+</body>
+</html>
