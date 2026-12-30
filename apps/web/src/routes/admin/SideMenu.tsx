@@ -189,7 +189,7 @@ export function SideMenu() {
       </Link>
       <nav
         aria-label="Panel"
-        className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain scheme-dark [scrollbar-width:thin]"
+        className="sombra-al-pie -mx-3 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-3 scheme-dark [scrollbar-width:thin]"
       >
         {entries.map((entry) =>
           isGroup(entry) ? (

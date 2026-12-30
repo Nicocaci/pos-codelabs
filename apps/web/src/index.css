@@ -75,6 +75,32 @@
   }
 }
 
+/* Sombra al pie de una lista que se desplaza: se va al llegar al final y no aparece si entra entera. */
+.sombra-al-pie::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  flex-shrink: 0;
+  height: 3rem;
+  margin: -3rem -0.75rem 0;
+  pointer-events: none;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.75), transparent);
+  opacity: 0;
+  animation: sombra-al-pie linear;
+  animation-timeline: scroll(nearest);
+}
+
+@keyframes sombra-al-pie {
+  from,
+  85% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
 /* Ticket: en pantalla queda fuera de la vista; al imprimir es lo único que sale. */
 .ticket {
   position: absolute;
