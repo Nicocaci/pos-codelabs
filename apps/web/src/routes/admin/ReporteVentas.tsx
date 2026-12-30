@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   formatARS,
-  MEDIO_PAGO_NAMES,
   ReporteVentasSchema,
   type ReporteVentas as Reporte,
 } from '@codelabs-pos/shared';
@@ -10,8 +9,8 @@ import { DataTable } from '../../components/DataTable';
 import { Card, ErrorText } from '../../components/ui';
 import { getJson } from '../../lib/api';
 import { formatDay } from '../../lib/forms';
+import { medioName } from '../../lib/pagos';
 
-const QR_NAMES = { CONFIRMADO: 'QR confirmado', MANUAL: 'QR manual' };
 const formatAverage = (cents: number | null) => (cents === null ? '—' : formatARS(cents));
 
 /** Columnas con lugar para el total de un año sin cortarlo en dos renglones. */
@@ -120,7 +119,7 @@ export function ReporteVentas({ query }: { query: string }) {
             columns={[{ label: 'Medio' }, { label: 'Total', isNumber: true }]}
             rows={medios.map(({ method, qr, totalCents }) => ({
               key: `${method}-${qr}`,
-              cells: [qr ? QR_NAMES[qr] : MEDIO_PAGO_NAMES[method], formatARS(totalCents)],
+              cells: [medioName({ method, qr }), formatARS(totalCents)],
             }))}
           />
         </div>

@@ -121,6 +121,12 @@ Aprobadas por Nico el 30/12/2026, junto con el plan de la etapa 1.
 - **Cambio en la API aprobado:** `GET /cajas` suma `openTurno: { openedAt, openedByName } | null`, con test e2e y sin migración. Quién cerró y cuándo sale de `GET /cierres`.
 - El título es "Hoy en" y el nombre del comercio: no todos son kioscos.
 - El QR confirmado y el manual van separados, como en Reportes.
+- `openTurno` le llega al encargado con sucursal asignada solo para las cajas de la suya. Lo controla la API.
+- Los centavos se ocultan en Inicio solo cuando son ",00".
+- La sucursal arranca en "Todas", como en Reportes. Los avisos de facturas y pagos no cambian con el selector, para coincidir con los del menú; el de stock negativo sí.
+- El aviso de stock negativo lleva a Reportes, que ya tiene esa lista. En la etapa 3 tiene que abrir su pestaña.
+- El aviso dice "comprobante" y no "factura": la cantidad incluye notas de crédito.
+- En el gráfico de 7 días, desde el millón el importe va abreviado ("$ 1,23 M"). Si no entran las columnas, va una fila por día con el importe completo.
 
 ### Productos y Reportes (etapa 3)
 
@@ -151,7 +157,7 @@ Aprobadas por Nico el 30/12/2026, junto con el plan de la etapa 1.
 Una rama (`feat/rediseno-ui`), al menos un commit por etapa. Al terminar cada una: typecheck, lint, tests, recorrido en Chrome en 1366×768, tablet y 390 px, y frenar para que Nico la pruebe.
 
 - [x] 1. Base: colores, íconos, componentes comunes y menú lateral
-- [ ] 2. Inicio
+- [x] 2. Inicio
 - [ ] 3. Productos, Editar producto y Reportes
 - [ ] 4. Resto del panel y pantalla de ingreso
 - [ ] 5. Caja

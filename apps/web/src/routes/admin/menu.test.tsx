@@ -58,6 +58,21 @@ describe('Menú lateral', () => {
     expect(side.queryByRole('link', { name: 'Cajas' })).toBeNull();
   });
 
+  it('Inicio queda marcado solo en su pantalla, aunque las demás cuelguen de ella', async () => {
+    mockApi(base);
+    const router = renderApp('/admin/rubros');
+    const side = await menu();
+    const bar = within(screen.getByRole('navigation', { name: 'Accesos' }));
+    for (const nav of [side, bar]) {
+      expect(nav.getByRole('link', { name: 'Inicio' })).not.toHaveAttribute('aria-current');
+    }
+    fireEvent.click(side.getByRole('link', { name: 'Inicio' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
+    for (const nav of [side, bar]) {
+      expect(nav.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
+    }
+  });
+
   it('recuerda que está achicado, y tocar un grupo lo abre con ese grupo desplegado', async () => {
     localStorage.setItem('panel-menu', 'achicado');
     mockApi(base);

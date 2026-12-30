@@ -11,6 +11,7 @@ import { EmpleadosPage } from './routes/admin/EmpleadosPage';
 import { FacturacionPage } from './routes/admin/FacturacionPage';
 import { FacturasPage } from './routes/admin/FacturasPage';
 import { ImportarPage } from './routes/admin/ImportarPage';
+import { InicioPage } from './routes/admin/InicioPage';
 import { AutorizarMercadoPagoPage, MercadoPagoPage } from './routes/admin/MercadoPagoPage';
 import { ProductoPage } from './routes/admin/ProductoPage';
 import { ProductosPage } from './routes/admin/ProductosPage';
@@ -32,7 +33,7 @@ export const routes: RouteObject[] = [
         path: '/admin',
         element: <AdminLayout />,
         children: [
-          { index: true, element: <Navigate to="/admin/productos" replace /> },
+          { index: true, element: <InicioPage /> },
           { path: 'productos', element: <ProductosPage /> },
           { path: 'productos/:id', element: <ProductoPage /> },
           { path: 'aumentos', element: <AumentosPage /> },

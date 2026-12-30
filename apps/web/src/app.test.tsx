@@ -12,9 +12,6 @@ describe('App', () => {
       'POST /auth/refresh': noSession,
       'POST /auth/login': () =>
         isValid ? auth(owner) : json({ message: 'Email o contraseña incorrectos.' }, 401),
-      'GET /productos?estado=activos&page=1': () => json({ items: [], total: 0, pageSize: 50 }),
-      'GET /rubros': () => json([]),
-      'GET /proveedores': () => json([]),
     });
     const router = renderApp('/admin');
 
@@ -25,8 +22,8 @@ describe('App', () => {
 
     isValid = true;
     fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-    expect(await screen.findByRole('heading', { name: 'Productos' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/admin/productos');
+    expect(await screen.findByRole('heading', { name: 'Hoy en Kiosco' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/admin');
   });
 
   it('con PIN no se entra al panel', async () => {

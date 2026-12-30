@@ -20,9 +20,11 @@ export interface MenuGroup {
   items: GroupLink[];
 }
 
+export const INICIO: MenuLink = { to: '/admin', label: 'Inicio', icon: 'inicio' };
 export const REPORTES: MenuLink = { to: '/admin/reportes', label: 'Reportes', icon: 'reportes' };
 
 const ENTRIES: (MenuLink | MenuGroup)[] = [
+  INICIO,
   REPORTES,
   { to: '/admin/cierres', label: 'Cierres de caja', icon: 'cierres' },
   {
@@ -60,9 +62,9 @@ export const menuFor = (role: Rol) =>
       : entry,
   );
 
-/** La pantalla o alguna de sus subpantallas. */
+/** La pantalla o alguna de sus subpantallas. Todas cuelgan de Inicio, que solo vale exacta. */
 export const isCurrent = (to: string, pathname: string) =>
-  pathname === to || pathname.startsWith(`${to}/`);
+  pathname === to || (to !== INICIO.to && pathname.startsWith(`${to}/`));
 
 export interface Notice {
   label: string;

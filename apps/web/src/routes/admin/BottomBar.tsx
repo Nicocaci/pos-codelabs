@@ -5,10 +5,11 @@ import { Icon } from '../../components/icons';
 import { LogoutButton } from '../../components/LogoutButton';
 import { LinkButton } from '../../components/ui';
 import { ROLE_NAMES } from '../../lib/roles';
-import { isCurrent, isGroup, menuFor, REPORTES, useNotices, type MenuLink } from './menu';
+import { INICIO, isCurrent, isGroup, menuFor, REPORTES, useNotices, type MenuLink } from './menu';
 import { Avatar, NoticeMark } from './MenuParts';
 
 const TABS: MenuLink[] = [
+  INICIO,
   REPORTES,
   { to: '/admin/productos', label: 'Productos', icon: 'catalogo' },
 ];
@@ -103,6 +104,7 @@ export function BottomBar() {
           <NavLink
             key={to}
             to={to}
+            end={to === INICIO.to}
             className={({ isActive }) => tabStyles(isActive && !isMoreOpen)}
             onClick={close}
           >

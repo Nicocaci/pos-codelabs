@@ -5,6 +5,7 @@ import { Icon, Logo } from '../../components/icons';
 import { LogoutButton } from '../../components/LogoutButton';
 import { ROLE_NAMES } from '../../lib/roles';
 import {
+  INICIO,
   isCurrent,
   isGroup,
   menuFor,
@@ -54,6 +55,7 @@ function LinkRow({
   return (
     <NavLink
       to={link.to}
+      end={link.to === INICIO.to}
       title={isOpen ? undefined : link.label}
       className={(state) => `${rowStyles} ${isOpen ? '' : 'justify-center'} ${linkStyles(state)}`}
     >

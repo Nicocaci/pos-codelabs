@@ -19,7 +19,7 @@ import { Button, Card, ErrorText, LinkButton, SelectField } from '../../componen
 import { getJson, postJson } from '../../lib/api';
 import { NO_CUSTOMER, readCustomer, type CustomerInput } from '../../lib/customer';
 import { useResumenFacturas } from '../../lib/facturacion';
-import { formatDate } from '../../lib/forms';
+import { formatDate, plural } from '../../lib/forms';
 import { Ticket, TicketPrinter } from '../../pos/TicketPrinter';
 
 const PAGE_SIZE = 50;
@@ -46,8 +46,6 @@ function useRetry(request: () => Promise<void>) {
     },
   });
 }
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 function Resumen() {
   const isOwner = useSession().user.role === 'DUENO';

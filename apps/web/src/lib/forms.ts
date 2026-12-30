@@ -1,4 +1,4 @@
-import { TIME_ZONE, toCents } from '@codelabs-pos/shared';
+import { formatARS, TIME_ZONE, toCents } from '@codelabs-pos/shared';
 import type { FormEvent } from 'react';
 
 /** Lee los campos de texto de un formulario y evita el envío del navegador. */
@@ -25,6 +25,13 @@ export function centsToInput(cents: number): string {
   const decimals = cents % 100;
   return `${Math.trunc(cents / 100)}${decimals ? `,${String(decimals).padStart(2, '0')}` : ''}`;
 }
+
+/** Sin los centavos cuando son cero: 18414000 → "$ 184.140". */
+export const formatPesos = (cents: number) => formatARS(cents).replace(/,00$/, '');
+
+/** plural(2, 'venta', 'ventas') → "2 ventas" */
+export const plural = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
 
 /** "2026-12-19" → "19/12/2026" */
 export function formatDay(day: string): string {
