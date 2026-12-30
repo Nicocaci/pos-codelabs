@@ -2,15 +2,11 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SucursalSchema, UsuarioSchema, type Rol, type Usuario } from '@codelabs-pos/shared';
 import { useSession } from '../../auth/session';
+import { PageHeader } from '../../components/PageHeader';
 import { Button, Card, ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson, putJson, sendJson } from '../../lib/api';
 import { readForm } from '../../lib/forms';
-
-const ROLE_NAMES: Record<Rol, string> = {
-  DUENO: 'Dueño',
-  ENCARGADO: 'Encargado',
-  CAJERO: 'Cajero',
-};
+import { ROLE_NAMES } from '../../lib/roles';
 
 const pinProps = {
   type: 'password',
@@ -249,10 +245,9 @@ export function EmpleadosPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xl font-bold">Empleados</h2>
+      <PageHeader title="Empleados">
         <Button onClick={() => setEditing('new')}>Nuevo empleado</Button>
-      </div>
+      </PageHeader>
       {editing === 'new' && (
         <Card>
           <EmpleadoForm onDone={close} />

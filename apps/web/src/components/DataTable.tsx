@@ -22,12 +22,15 @@ export function DataTable({
   rows: Row[];
 }) {
   return (
-    <div className="max-h-128 scheme-dark overflow-auto rounded-2xl ring-1 ring-probeta">
+    <div className="max-h-128 scheme-dark overflow-auto rounded-2xl bg-panel">
       <table className="w-full text-left" aria-label={label}>
-        <thead className="sticky top-0 bg-probeta text-sm">
+        <thead className="sticky top-0 bg-tabla text-sm text-bata-suave">
           <tr>
             {columns.map((column) => (
-              <th key={column.label} className={`px-4 py-3 ${column.isNumber ? 'text-right' : ''}`}>
+              <th
+                key={column.label}
+                className={`px-4 py-3 font-medium ${column.isNumber ? 'text-right' : ''}`}
+              >
                 {column.label}
               </th>
             ))}
@@ -35,7 +38,7 @@ export function DataTable({
         </thead>
         <tbody>
           {rows.map(({ key, cells }) => (
-            <tr key={key} className="border-t border-probeta/60">
+            <tr key={key} className="border-t border-linea">
               {cells.map((cell, index) => (
                 <td
                   key={columns[index]?.label}

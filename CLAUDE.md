@@ -162,8 +162,20 @@ packages/
 
 ### Marca
 
-- Colores: Tinta `#0C1618` (fondos, texto), Probeta `#2A4B4A` (superficies), Reactivo `#3EE6A0` (acento principal), Alerta `#FFB84D` (detalles), Bata `#EEF3F0` (fondo claro). Proporción 60 / 30 / 10.
+- Colores: Tinta `#0C1618` (fondos, texto), Probeta `#2A4B4A` (superficies), Reactivo `#3EE6A0` (acento principal), Alerta `#FFB84D` (detalles), Bata `#EEF3F0` (texto principal). Proporción 60 / 30 / 10.
+- Tonos intermedios, siempre como variables de `@theme` en `apps/web/src/index.css` y nunca sueltos en un componente: `menu` `#101D1F`, `panel` `#142425` (bloques), `panel-alto` `#1C3435` (dato principal, fila activa), `linea` `#1F3536` (separadores), `bata-suave` `#A9B8B4` (texto secundario). Los de avisos, estados y gráficos están en el mismo archivo.
+- Una sola acción principal en Reactivo por pantalla, además de "Ir a la caja". Alerta es para avisos, rechazos, stock negativo y vuelto. Solo tema oscuro.
+- Contraste mínimo de 4,5:1 y nada por debajo de 13 px. Zona táctil de 44 px en el panel y 48 px en la caja. Bloques con radio de 16 px y controles de 10 px.
+- Íconos de línea propios en `components/icons.tsx`. Sin emojis.
 - Tipografías: Space Grotesk (títulos y texto) y JetBrains Mono (números, códigos, montos).
+
+### Menú del panel
+
+- Las secciones están en una sola lista (`routes/admin/menu.ts`), que usan el menú lateral y la barra inferior. Una pantalla nueva se suma ahí.
+- **El usuario y "Salir" van siempre al pie de la ventana**, aunque la página sea larga. El menú mide `h-dvh` y es `sticky`; si no entra, se desplaza solo la lista del medio.
+- Abierto mide 248 px y achicado 72 px (solo íconos, con su nombre). Se recuerda en `localStorage` con try/catch, porque puede estar bloqueado.
+- Por debajo de 768 px lo reemplaza la barra inferior, y "Más" abre el resto.
+- Cada pantalla usa `PageHeader` (título `h1`, enlace para volver y acciones a la derecha). El contenido ocupa hasta 1440 px.
 
 ## Convenciones de código
 

@@ -12,6 +12,7 @@ import {
 } from '@codelabs-pos/shared';
 import { Link, Navigate } from 'react-router';
 import { useSession } from '../../auth/session';
+import { PageHeader } from '../../components/PageHeader';
 import { Button, Card, ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson, sendJson } from '../../lib/api';
 import { formatDate, readForm } from '../../lib/forms';
@@ -357,12 +358,10 @@ export function FacturacionPage() {
   const { datos, certificate, hasPendingRequest, isEnabled } = facturacion.data;
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="text-xl font-bold">Configuración de facturación</h2>
-        <Link to="/admin/facturacion" className="flex min-h-12 items-center underline">
-          Ver los comprobantes
-        </Link>
-      </div>
+      <PageHeader
+        title="Configuración de facturación"
+        back={{ to: '/admin/facturacion', label: 'Volver a Facturación' }}
+      />
       <Step title="1. Datos fiscales">
         <DatosForm datos={datos} />
       </Step>

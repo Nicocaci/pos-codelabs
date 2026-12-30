@@ -11,9 +11,11 @@ import {
   type CambioPrecio,
   type Producto,
 } from '@codelabs-pos/shared';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { useSession } from '../../auth/session';
 import { GroupSelect } from '../../components/GroupSelect';
+import { Icon } from '../../components/icons';
+import { PageHeader } from '../../components/PageHeader';
 import { Button, Card, ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson, postJson, sendJson } from '../../lib/api';
 import { formatIva, useProveedores, useRubros } from '../../lib/catalogo';
@@ -188,14 +190,15 @@ function ProductoForm({ producto }: { producto?: Producto }) {
               <li key={item}>
                 <Button
                   variant="secondary"
-                  className="font-mono"
+                  className="flex items-center gap-3 font-mono"
                   aria-label={`Quitar el código ${item}`}
                   onClick={() => {
                     mutation.reset();
                     setCodes(codes.filter((other) => other !== item));
                   }}
                 >
-                  {item} ✕
+                  {item}
+                  <Icon name="cerrar" className="size-4" />
                 </Button>
               </li>
             ))}
@@ -368,7 +371,7 @@ function PriceHistoryCard({ productoId }: { productoId: string }) {
               </span>
             </span>
             <span className="font-mono">
-              {formatARS(change.oldPriceCents)} → {formatARS(change.newPriceCents)}
+              {formatARS(change.oldPriceCents)} a {formatARS(change.newPriceCents)}
             </span>
           </li>
         ))}
@@ -377,20 +380,28 @@ function PriceHistoryCard({ productoId }: { productoId: string }) {
   );
 }
 
+const BACK = { to: '/admin/productos', label: 'Volver a Productos' };
+
 function ProductoDetail({ id }: { id: string }) {
   const producto = useQuery({
     queryKey: ['productos', 'detail', id],
     queryFn: () => getJson(`/productos/${id}`, ProductoSchema),
   });
   if (!producto.data) {
-    return producto.error ? <ErrorText error={producto.error} /> : <p>Cargando…</p>;
+    return (
+      <>
+        <PageHeader title="Producto" back={BACK} />
+        {producto.error ? <ErrorText error={producto.error} /> : <p>Cargando…</p>}
+      </>
+    );
   }
   return (
     <>
-      <h2 className="text-xl font-bold">
-        {producto.data.name}
-        {!producto.data.isActive && <span className="text-alerta"> · Desactivado</span>}
-      </h2>
+      <PageHeader
+        title={producto.data.name}
+        detail={!producto.data.isActive && <span className="text-alerta">Desactivado</span>}
+        back={BACK}
+      />
       <Card>
         <ProductoForm producto={producto.data} />
       </Card>
@@ -404,12 +415,9 @@ export function ProductoPage() {
   const { id = 'nuevo' } = useParams();
   return (
     <section className="space-y-4">
-      <Link to="/admin/productos" className="inline-flex min-h-12 items-center text-reactivo">
-        ← Volver a productos
-      </Link>
       {id === 'nuevo' ? (
         <>
-          <h2 className="text-xl font-bold">Nuevo producto</h2>
+          <PageHeader title="Nuevo producto" back={BACK} />
           <Card>
             <ProductoForm />
           </Card>

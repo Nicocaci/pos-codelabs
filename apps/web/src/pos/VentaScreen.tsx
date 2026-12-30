@@ -21,6 +21,7 @@ import {
 } from '@codelabs-pos/shared';
 import { useSession } from '../auth/session';
 import { CustomerFields } from '../components/CustomerFields';
+import { Icon } from '../components/icons';
 import { Button, Card, ErrorText } from '../components/ui';
 import { ApiError, getJson, sendJson } from '../lib/api';
 import { NO_CUSTOMER, readCustomer } from '../lib/customer';
@@ -513,7 +514,7 @@ export function VentaScreen({
                       focusSearch();
                     }}
                   >
-                    ✕
+                    <Icon name="quitar" />
                   </Button>
                 </fieldset>
                 <p className="ml-auto min-w-32 whitespace-nowrap text-right font-mono text-lg">

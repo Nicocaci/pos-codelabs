@@ -1,10 +1,16 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { Link } from 'react-router';
 
 const buttonStyles = {
-  primary: 'bg-reactivo text-tinta hover:brightness-110',
-  secondary: 'bg-probeta text-bata hover:brightness-125',
-  warning: 'bg-alerta text-tinta hover:brightness-110',
+  primary: 'bg-reactivo font-bold text-tinta enabled:hover:brightness-110',
+  secondary: 'border border-probeta font-semibold text-bata enabled:hover:bg-panel-alto',
+  warning: 'border border-alerta-borde font-semibold text-alerta enabled:hover:bg-alerta-fondo',
 };
+const linkStyles = {
+  primary: 'bg-reactivo font-bold text-tinta hover:brightness-110',
+  secondary: 'border border-probeta font-semibold text-bata hover:bg-panel-alto',
+};
+const controlSize = 'min-h-(--alto-control) rounded-control px-4.5 transition';
 
 export function Button({
   variant = 'primary',
@@ -15,21 +21,35 @@ export function Button({
   return (
     <button
       type={type}
-      className={`min-h-12 rounded-xl px-5 font-semibold transition disabled:opacity-60 ${buttonStyles[variant]} ${className}`}
+      className={`${controlSize} disabled:opacity-60 ${buttonStyles[variant]} ${className}`}
+      {...props}
+    />
+  );
+}
+
+/** Enlace con aspecto de botón. */
+export function LinkButton({
+  variant = 'primary',
+  className = '',
+  ...props
+}: ComponentProps<typeof Link> & { variant?: keyof typeof linkStyles; className?: string }) {
+  return (
+    <Link
+      className={`inline-flex items-center justify-center gap-2.5 ${controlSize} ${linkStyles[variant]} ${className}`}
       {...props}
     />
   );
 }
 
 const controlStyles =
-  'min-h-12 w-full rounded-xl border border-probeta bg-tinta px-4 text-bata outline-none focus:border-reactivo';
+  'min-h-(--alto-control) w-full rounded-control border border-probeta bg-tinta px-3.5 text-base text-bata outline-none scheme-dark focus:border-reactivo';
 
 export function Field({ label, hint, ...props }: ComponentProps<'input'> & FieldLabel) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm text-bata/80">{label}</span>
+      <span className="mb-1.5 block text-sm text-bata-media">{label}</span>
       <input className={controlStyles} {...props} />
-      {hint && <span className="mt-1 block text-xs text-bata/60">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs text-bata-suave">{hint}</span>}
     </label>
   );
 }
@@ -42,14 +62,14 @@ interface FieldLabel {
 export function SelectField({ label, ...props }: ComponentProps<'select'> & { label: string }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm text-bata/80">{label}</span>
+      <span className="mb-1.5 block text-sm text-bata-media">{label}</span>
       <select className={controlStyles} {...props} />
     </label>
   );
 }
 
 export function Card({ children }: { children: ReactNode }) {
-  return <div className="rounded-2xl bg-probeta/40 p-5 ring-1 ring-probeta">{children}</div>;
+  return <div className="rounded-2xl bg-panel p-(--aire-bloque)">{children}</div>;
 }
 
 export function ErrorText({ error }: { error: Error | null }) {

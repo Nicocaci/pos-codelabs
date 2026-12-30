@@ -8,11 +8,62 @@
   --color-alerta: #ffb84d;
   --color-bata: #eef3f0;
 
+  /* Superficies, de la más oscura a la más clara. */
+  --color-menu: #101d1f;
+  --color-panel: #142425;
+  --color-tabla: #1a2e2f;
+  --color-panel-alto: #1c3435;
+  --color-linea: #1f3536;
+
+  /* Texto: principal (bata), del menú, sobre panel-alto y etiquetas, secundario. */
+  --color-bata-menu: #d3ddd9;
+  --color-bata-media: #c3d0cc;
+  --color-bata-suave: #a9b8b4;
+
+  /* Avisos y estados. */
+  --color-aviso: #2b2a1e;
+  --color-aviso-texto: #ffdca3;
+  --color-alerta-fondo: #3a331f;
+  --color-alerta-borde: #6b5630;
+  --color-exito: #1d4a3c;
+  --color-exito-texto: #8cf2c7;
+
+  /* Gráficos: el día actual o el mejor valor va en reactivo. */
+  --color-barra: #35605e;
+  --color-barra-clara: #7fb5a6;
+
+  --text-xs: 0.8125rem;
+  --text-cuerpo: 0.9375rem;
+  --text-titulo: 1.75rem;
+  --radius-control: 0.625rem;
+  --container-contenido: 90rem;
+
   --font-sans: 'Space Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', monospace;
 }
 
 @layer base {
+  /* Medidas de la caja y del ingreso; el panel usa controles más bajos y bloques más amplios. */
+  :root {
+    --alto-control: 3rem;
+    --aire-bloque: 1.25rem;
+  }
+
+  .medidas-panel {
+    --alto-control: 2.75rem;
+  }
+
+  @media (width >= 64rem) {
+    .medidas-panel {
+      --aire-bloque: 1.5rem;
+    }
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-reactivo);
+    outline-offset: 2px;
+  }
+
   html,
   body,
   #root {

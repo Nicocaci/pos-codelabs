@@ -6,15 +6,15 @@ Diseño aprobado por Nico el 30/12/2026. Es un cambio **visual y de navegación*
 
 Los archivos `docs/diseno/*.dc.html` son la fuente exacta de medidas, colores y textos. No son código para copiar: usan un formato propio (`<sc-for>`, `<sc-if>`, `<dc-import>`, `{{variable}}`) y estilos en línea. Leelos como especificación y construí todo con React, Tailwind y los componentes del repo.
 
-| Archivo | Pantalla | Ruta |
-|---|---|---|
-| `Menu.dc.html` | Menú lateral, abierto y achicado | todo `/admin` |
-| `Main.dc.html` | Inicio (pantalla nueva) | `/admin` |
-| `Productos.dc.html` | Modelo de pantalla de **lista** | `/admin/productos` |
-| `Producto.dc.html` | Modelo de pantalla de **formulario** | `/admin/productos/:id` |
-| `Reportes.dc.html` | Modelo de pantalla de **datos** | `/admin/reportes` |
-| `Caja.dc.html` | Venta en pantalla completa | `/pos` |
-| `Celular.dc.html` | Panel en el celular | `/admin` en pantallas angostas |
+| Archivo             | Pantalla                             | Ruta                           |
+| ------------------- | ------------------------------------ | ------------------------------ |
+| `Menu.dc.html`      | Menú lateral, abierto y achicado     | todo `/admin`                  |
+| `Main.dc.html`      | Inicio (pantalla nueva)              | `/admin`                       |
+| `Productos.dc.html` | Modelo de pantalla de **lista**      | `/admin/productos`             |
+| `Producto.dc.html`  | Modelo de pantalla de **formulario** | `/admin/productos/:id`         |
+| `Reportes.dc.html`  | Modelo de pantalla de **datos**      | `/admin/reportes`              |
+| `Caja.dc.html`      | Venta en pantalla completa           | `/pos`                         |
+| `Celular.dc.html`   | Panel en el celular                  | `/admin` en pantallas angostas |
 
 Los importes, fechas y nombres del diseño son de ejemplo: nunca van fijos en el código.
 
@@ -22,18 +22,18 @@ Los importes, fechas y nombres del diseño son de ejemplo: nunca van fijos en el
 
 Se mantiene la paleta de marca. Se suman tonos intermedios, como variables en `@theme` de `index.css`. No uses colores sueltos en los componentes.
 
-| Variable | Valor | Uso |
-|---|---|---|
-| `tinta` | `#0C1618` | Fondo general y campos |
-| `menu` | `#101D1F` | Menú lateral y barra superior de la caja |
-| `panel` | `#142425` | Bloques de contenido |
+| Variable     | Valor     | Uso                                              |
+| ------------ | --------- | ------------------------------------------------ |
+| `tinta`      | `#0C1618` | Fondo general y campos                           |
+| `menu`       | `#101D1F` | Menú lateral y barra superior de la caja         |
+| `panel`      | `#142425` | Bloques de contenido                             |
 | `panel-alto` | `#1C3435` | Dato principal, opción activa, fila seleccionada |
-| `linea` | `#1F3536` | Separadores |
-| `probeta` | `#2A4B4A` | Bordes de campos y botones secundarios |
-| `reactivo` | `#3EE6A0` | Acción principal y opción activa del menú |
-| `alerta` | `#FFB84D` | Avisos, rechazos, stock negativo, vuelto |
-| `bata` | `#EEF3F0` | Texto principal |
-| `bata-suave` | `#A9B8B4` | Texto secundario |
+| `linea`      | `#1F3536` | Separadores                                      |
+| `probeta`    | `#2A4B4A` | Bordes de campos y botones secundarios           |
+| `reactivo`   | `#3EE6A0` | Acción principal y opción activa del menú        |
+| `alerta`     | `#FFB84D` | Avisos, rechazos, stock negativo, vuelto         |
+| `bata`       | `#EEF3F0` | Texto principal                                  |
+| `bata-suave` | `#A9B8B4` | Texto secundario                                 |
 
 - Una sola acción principal en `reactivo` por pantalla, además de "Ir a la caja" en el menú.
 - Contraste mínimo de 4,5:1 en todo el texto.
@@ -54,6 +54,7 @@ Se mantiene la paleta de marca. Se suman tonos intermedios, como variables en `@
 4. **Usuario y "Salir" siempre al pie de la pantalla.** El menú mide el alto de la ventana (`h-dvh`) y queda fijo (`sticky`) mientras el contenido se desplaza. Si no entra, se desplaza solo la lista del medio: el usuario nunca queda flotando ni se va de la vista.
 
 Comportamiento:
+
 - Abierto mide 248 px y achicado 72 px. La preferencia se guarda en `localStorage`, con try/catch.
 - Achicado muestra solo íconos, con su nombre al pasar el mouse y para lectores de pantalla. Tocar un grupo abre el menú con ese grupo desplegado.
 - El grupo de la pantalla actual aparece desplegado al entrar.
@@ -67,14 +68,14 @@ El contenido usa todo el ancho disponible (máximo 1440 px). Se elimina el `max-
 
 Pantalla nueva en `/admin`, que hoy redirige a Productos. La ven dueño y encargado, con los mismos límites por sucursal que Reportes. Usa lo que ya existe:
 
-| Dato | Origen |
-|---|---|
-| Vendido, ventas, ticket promedio, facturadas, medios de pago | `GET /reportes/ventas` de hoy |
-| Vendido ayer y últimos 7 días | `GET /reportes/ventas` de los últimos 7 días |
-| Lo más vendido (4 productos) | `GET /reportes/productos` de hoy |
-| Aviso de stock negativo | `GET /reportes/stock-negativo` |
-| Aviso de facturas y de pagos | Los mismos hooks del menú |
-| Estado de cada caja | Revisar si `GET /cajas` o `GET /cierres` alcanzan. Si falta algo, proponer el cambio mínimo antes de hacerlo |
+| Dato                                                         | Origen                                                                                                       |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Vendido, ventas, ticket promedio, facturadas, medios de pago | `GET /reportes/ventas` de hoy                                                                                |
+| Vendido ayer y últimos 7 días                                | `GET /reportes/ventas` de los últimos 7 días                                                                 |
+| Lo más vendido (4 productos)                                 | `GET /reportes/productos` de hoy                                                                             |
+| Aviso de stock negativo                                      | `GET /reportes/stock-negativo`                                                                               |
+| Aviso de facturas y de pagos                                 | Los mismos hooks del menú                                                                                    |
+| Estado de cada caja                                          | Revisar si `GET /cajas` o `GET /cierres` alcanzan. Si falta algo, proponer el cambio mínimo antes de hacerlo |
 
 - La franja de avisos aparece solo si hay algo para revisar, y cada aviso enlaza a donde se resuelve.
 - Un comercio sin ventas hoy ve los bloques en cero con un texto claro. Un comercio sin productos ve cómo cargarlos o importarlos.
@@ -101,11 +102,55 @@ Pantalla nueva en `/admin`, que hoy redirige a Productos. La ven dueño y encarg
 - Los nombres accesibles que usan los tests se conservan. Si un texto cambia por el diseño, se actualiza el test en el mismo commit. No se borran tests para que pasen.
 - Solo tema oscuro. El tema claro queda para después del primer piloto.
 
+## Decisiones aprobadas
+
+Aprobadas por Nico el 30/12/2026, junto con el plan de la etapa 1.
+
+### Menú
+
+- **"Salir"** está siempre, también con el menú achicado (ícono debajo de la inicial), y pide confirmación.
+- **Avisos:** Facturación muestra la cantidad de rechazadas; si hay un problema sin rechazadas, un punto. Mercado Pago, la cantidad de pagos para resolver.
+- **Roles:** "Dueño", "Encargado" y "Cajero", como en Empleados. No se guarda el género.
+- **Subítems** de 44 px, no los 40 del diseño, por el mínimo táctil.
+- **Tablet (768 a 1023 px):** arranca achicado si no hay preferencia guardada. Por debajo de 768 px va la barra inferior, que se adelantó a la etapa 1.
+- Achicado, el grupo de la pantalla actual queda marcado: si no, no se sabría dónde se está.
+- **"Inicio"** se suma al menú y a la barra inferior en la etapa 2.
+
+### Inicio (etapa 2)
+
+- **Cambio en la API aprobado:** `GET /cajas` suma `openTurno: { openedAt, openedByName } | null`, con test e2e y sin migración. Quién cerró y cuándo sale de `GET /cierres`.
+- El título es "Hoy en" y el nombre del comercio: no todos son kioscos.
+- El QR confirmado y el manual van separados, como en Reportes.
+
+### Productos y Reportes (etapa 3)
+
+- **Productos:** "40 activos", sin la sucursal, que va en la columna Stock. El paginador sigue de a 50, como la API.
+- **Producto:** se mantienen la sucursal del ajuste, el stock de cada sucursal, los movimientos, y quién cambió el precio y cuánto valía antes.
+- **Reportes:** se mantienen las facturas de prueba, las ventas sin factura, el enlace a Facturación, el buscador de productos y la aclaración sobre los cierres.
+- Los tests de Reportes cambian por las pestañas y los botones de período, sin quitar comprobaciones.
+
+### Resto del panel (etapa 4)
+
+- Los títulos de bloque pasan de `h3` a `h2`, porque el de la pantalla ahora es `h1`. Un test de Mercado Pago busca "Sucursales" con `selector: 'h3'` para comprobar que **no** está: hay que cambiarlo junto con la pantalla, o pasaría siempre.
+
+### Caja (etapa 5)
+
+- **Con PIN**, en lugar de "Ir al panel" se muestra "Entrar con contraseña": así un dueño que atiende con PIN no tiene que cerrar la sesión.
+- Se mantienen "Cambiar caja", "Salir", escribir la cantidad (F4 y decimales), escribir con cuánto paga y registrar el QR a mano.
+- Los atajos van en 13 px, no en 12.
+- Los tests de textos ("Cobrar $ X", "Ventas del turno") se actualizan en el mismo commit.
+
+### Técnicas
+
+- Los tonos que el diseño usa y la tabla de colores no nombra también son variables de `index.css`.
+- En Tailwind, un tamaño `--text-x` y un color `--color-x` con el mismo nombre chocan en `text-x`: por eso el tamaño del panel se llama `text-cuerpo`.
+- Los `.dc.html` necesitan un `support.js` que no está: para compararlos se arma un intérprete fuera del repo.
+
 ## Etapas
 
 Una rama (`feat/rediseno-ui`), al menos un commit por etapa. Al terminar cada una: typecheck, lint, tests, recorrido en Chrome en 1366×768, tablet y 390 px, y frenar para que Nico la pruebe.
 
-- [ ] 1. Base: colores, íconos, componentes comunes y menú lateral
+- [x] 1. Base: colores, íconos, componentes comunes y menú lateral
 - [ ] 2. Inicio
 - [ ] 3. Productos, Editar producto y Reportes
 - [ ] 4. Resto del panel y pantalla de ingreso

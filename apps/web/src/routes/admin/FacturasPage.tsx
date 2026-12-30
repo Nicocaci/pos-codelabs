@@ -14,7 +14,8 @@ import {
 import { Link } from 'react-router';
 import { useSession } from '../../auth/session';
 import { CustomerFields } from '../../components/CustomerFields';
-import { Button, Card, ErrorText, SelectField } from '../../components/ui';
+import { PageHeader } from '../../components/PageHeader';
+import { Button, Card, ErrorText, LinkButton, SelectField } from '../../components/ui';
 import { getJson, postJson } from '../../lib/api';
 import { NO_CUSTOMER, readCustomer, type CustomerInput } from '../../lib/customer';
 import { useResumenFacturas } from '../../lib/facturacion';
@@ -192,17 +193,13 @@ export function FacturasPage() {
   const items = facturas.data?.pages.flat() ?? [];
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="text-xl font-bold">Facturación</h2>
+      <PageHeader title="Facturación">
         {isOwner && (
-          <Link
-            to="/admin/facturacion/configuracion"
-            className="flex min-h-12 items-center rounded-xl bg-probeta px-5 font-semibold"
-          >
+          <LinkButton variant="secondary" to="/admin/facturacion/configuracion">
             Configuración
-          </Link>
+          </LinkButton>
         )}
-      </div>
+      </PageHeader>
       <Resumen />
       <div className="max-w-xs">
         <SelectField

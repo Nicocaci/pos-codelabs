@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { ImportResultSchema, type ImportResult } from '@codelabs-pos/shared';
 import { useSession } from '../../auth/session';
 import { PriceTable } from '../../components/PriceTable';
+import { PageHeader } from '../../components/PageHeader';
 import { Button, Card, ErrorText } from '../../components/ui';
 import { sendJson } from '../../lib/api';
 import { useRefreshCatalog } from '../../lib/catalogo';
@@ -97,7 +98,7 @@ export function ImportarPage() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-xl font-bold">Importar desde Excel</h2>
+      <PageHeader title="Importar desde Excel" />
       <Card>
         <div className="space-y-4">
           <p className="text-bata/80">

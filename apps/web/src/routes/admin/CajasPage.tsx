@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CajaSchema, SucursalSchema, type Caja } from '@codelabs-pos/shared';
 import { useSession } from '../../auth/session';
+import { PageHeader } from '../../components/PageHeader';
 import { Button, Card, ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson, sendJson } from '../../lib/api';
 import { readForm } from '../../lib/forms';
@@ -89,10 +90,9 @@ export function CajasPage() {
   const close = () => setEditing(null);
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xl font-bold">Cajas</h2>
+      <PageHeader title="Cajas">
         {isOwner && <Button onClick={() => setEditing('new')}>Nueva caja</Button>}
-      </div>
+      </PageHeader>
       {editing === 'new' && (
         <Card>
           <CajaForm onDone={close} />

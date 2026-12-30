@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { ProveedorSchema, RubroSchema, type Proveedor, type Rubro } from '@codelabs-pos/shared';
+import { PageHeader } from '../../components/PageHeader';
 import { Button, Card, ErrorText, Field } from '../../components/ui';
 import { sendJson } from '../../lib/api';
 import { useProveedores, useRubros } from '../../lib/catalogo';
@@ -103,10 +104,9 @@ function ClasificacionPage({
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xl font-bold">{title}</h2>
+      <PageHeader title={title}>
         <Button onClick={() => setEditing('new')}>Nuevo {singular}</Button>
-      </div>
+      </PageHeader>
       {editing === 'new' && (
         <Card>
           <ItemForm kind={kind} onDone={close} />

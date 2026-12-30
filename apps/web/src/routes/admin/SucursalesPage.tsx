@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SucursalSchema, type Sucursal } from '@codelabs-pos/shared';
 import { useSession } from '../../auth/session';
+import { PageHeader } from '../../components/PageHeader';
 import { Button, Card, ErrorText, Field } from '../../components/ui';
 import { getJson, sendJson } from '../../lib/api';
 import { readForm } from '../../lib/forms';
@@ -81,10 +82,9 @@ export function SucursalesPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xl font-bold">Sucursales</h2>
+      <PageHeader title="Sucursales">
         {isOwner && <Button onClick={() => setEditing('new')}>Nueva sucursal</Button>}
-      </div>
+      </PageHeader>
       {editing === 'new' && (
         <Card>
           <SucursalForm onDone={close} />

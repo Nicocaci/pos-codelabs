@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ReporteQuerySchema, SucursalSchema } from '@codelabs-pos/shared';
 import { useSession } from '../../auth/session';
+import { PageHeader } from '../../components/PageHeader';
 import { ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson } from '../../lib/api';
 import { PERIOD_NAMES, periodDays, type Period } from '../../lib/periods';
@@ -34,7 +35,7 @@ export function ReportesPage() {
   return (
     <section className="space-y-6">
       <div className="space-y-4">
-        <h2 className="text-xl font-bold">Reportes</h2>
+        <PageHeader title="Reportes" />
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <SelectField
             label="Período"

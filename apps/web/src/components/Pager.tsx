@@ -15,7 +15,7 @@ export function Pager({
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
     <div className="flex items-center justify-between gap-4">
-      <p className="text-sm text-bata/70">
+      <p className="text-bata-suave">
         {total} {total === 1 ? 'producto' : 'productos'} · Página {page} de {pages}
       </p>
       <div className="flex gap-2">

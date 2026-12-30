@@ -80,7 +80,7 @@ export function Cobro({
             key={item}
             variant={method === item ? 'primary' : 'secondary'}
             aria-pressed={method === item}
-            className="px-1! text-sm"
+            className="px-1! text-sm tracking-tight"
             onClick={() => {
               setMethod(item);
               setAmounts({});

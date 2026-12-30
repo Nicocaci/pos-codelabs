@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { PinUserSchema, SessionInfoSchema, type PinUser } from '@codelabs-pos/shared';
 import { useSessionContext } from '../auth/session';
 import { getJson, sendJson } from '../lib/api';
+import { Icon } from './icons';
 import { Button, Card, ErrorText } from './ui';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -62,7 +63,7 @@ function PinPad({
           </Button>
         ))}
         <Button variant="secondary" aria-label="Borrar" onClick={erase}>
-          ←
+          <Icon name="borrar" className="mx-auto size-6" />
         </Button>
         <Button variant="secondary" className="min-h-16" onClick={() => press('0')}>
           0

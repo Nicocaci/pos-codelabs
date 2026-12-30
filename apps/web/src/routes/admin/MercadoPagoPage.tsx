@@ -11,6 +11,7 @@ import {
 } from '@codelabs-pos/shared';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useSession } from '../../auth/session';
+import { PageHeader } from '../../components/PageHeader';
 import { Button, Card, ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson, sendJson } from '../../lib/api';
 import { readForm } from '../../lib/forms';
@@ -302,7 +303,7 @@ export function MercadoPagoPage() {
   const isOwner = useSession().user.role === 'DUENO';
   return (
     <section className="space-y-4">
-      <h2 className="text-xl font-bold">Mercado Pago</h2>
+      <PageHeader title="Mercado Pago" />
       <PagosParaResolver />
       {isOwner && <Conexion />}
     </section>

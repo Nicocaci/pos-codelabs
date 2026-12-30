@@ -1,7 +1,8 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CierreDetailSchema, ComercioSchema, formatARS } from '@codelabs-pos/shared';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
+import { PageHeader } from '../../components/PageHeader';
 import { Button, Card, ErrorText } from '../../components/ui';
 import { getJson } from '../../lib/api';
 import { formatDate } from '../../lib/forms';
@@ -36,21 +37,20 @@ export function CierrePage() {
 
   return (
     <section className="space-y-4">
-      <Link to="/admin/cierres" className="inline-flex min-h-12 items-center underline">
-        Volver a los cierres
-      </Link>
+      <PageHeader
+        title={turno ? `${turno.sucursalName} · ${turno.cajaName}` : 'Cierre de caja'}
+        back={{ to: '/admin/cierres', label: 'Volver a los cierres' }}
+      >
+        {turno && (
+          <Button disabled={!comercio.data} onClick={() => setIsPrinting(true)}>
+            Imprimir cierre
+          </Button>
+        )}
+      </PageHeader>
       {cierre.isPending && <p>Cargando…</p>}
       <ErrorText error={cierre.error ?? comercio.error} />
       {turno && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className="text-xl font-bold">
-              {turno.sucursalName} · {turno.cajaName}
-            </h2>
-            <Button disabled={!comercio.data} onClick={() => setIsPrinting(true)}>
-              Imprimir cierre
-            </Button>
-          </div>
           <Card>
             <TurnoResumen turno={turno} />
           </Card>

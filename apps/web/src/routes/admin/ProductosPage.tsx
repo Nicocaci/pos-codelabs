@@ -5,7 +5,8 @@ import { Link } from 'react-router';
 import { useSession } from '../../auth/session';
 import { GroupSelect } from '../../components/GroupSelect';
 import { Pager } from '../../components/Pager';
-import { ErrorText, Field, SelectField } from '../../components/ui';
+import { PageHeader } from '../../components/PageHeader';
+import { ErrorText, LinkButton, Field, SelectField } from '../../components/ui';
 import { getJson } from '../../lib/api';
 import { useProveedores, useRubros } from '../../lib/catalogo';
 
@@ -40,15 +41,9 @@ export function ProductosPage() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-xl font-bold">Productos</h2>
-        <Link
-          to="/admin/productos/nuevo"
-          className="flex min-h-12 items-center rounded-xl bg-reactivo px-5 font-semibold text-tinta"
-        >
-          Nuevo producto
-        </Link>
-      </div>
+      <PageHeader title="Productos">
+        <LinkButton to="/admin/productos/nuevo">Nuevo producto</LinkButton>
+      </PageHeader>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field
           label="Buscar"

@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { PriceChangeResultSchema } from '@codelabs-pos/shared';
 import { GroupSelect } from '../../components/GroupSelect';
 import { PriceTable } from '../../components/PriceTable';
+import { PageHeader } from '../../components/PageHeader';
 import { Button, Card, ErrorText, Field, SelectField } from '../../components/ui';
 import { sendJson } from '../../lib/api';
 import { useProveedores, useRefreshCatalog, useRubros } from '../../lib/catalogo';
@@ -33,7 +34,7 @@ export function AumentosPage() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-xl font-bold">Aumentos masivos</h2>
+      <PageHeader title="Aumentos masivos" />
       <Card>
         <form
           className="space-y-4"

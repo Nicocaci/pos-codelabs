@@ -12,9 +12,9 @@ export interface PriceRow {
 export function PriceTable({ rows, total }: { rows: PriceRow[]; total: number }) {
   return (
     <div className="space-y-2">
-      <div className="max-h-96 overflow-auto rounded-xl ring-1 ring-probeta">
+      <div className="max-h-96 overflow-auto rounded-control bg-tabla">
         <table className="w-full text-left text-sm">
-          <thead className="sticky top-0 bg-probeta">
+          <thead className="sticky top-0 bg-panel-alto text-bata-suave">
             <tr>
               <th className="px-4 py-2">Producto</th>
               <th className="px-4 py-2 text-right">Antes</th>
@@ -23,12 +23,12 @@ export function PriceTable({ rows, total }: { rows: PriceRow[]; total: number })
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.key} className="border-t border-probeta/60">
+              <tr key={row.key} className="border-t border-linea">
                 <td className="px-4 py-2">
                   {row.name}
-                  {row.note && <span className="text-bata/60"> · {row.note}</span>}
+                  {row.note && <span className="text-bata-suave"> · {row.note}</span>}
                 </td>
-                <td className="px-4 py-2 text-right font-mono whitespace-nowrap text-bata/70">
+                <td className="px-4 py-2 text-right font-mono whitespace-nowrap text-bata-suave">
                   {row.oldPriceCents === null ? '—' : formatARS(row.oldPriceCents)}
                 </td>
                 <td className="px-4 py-2 text-right font-mono whitespace-nowrap">
@@ -40,7 +40,7 @@ export function PriceTable({ rows, total }: { rows: PriceRow[]; total: number })
         </table>
       </div>
       {rows.length < total && (
-        <p className="text-sm text-bata/70">
+        <p className="text-sm text-bata-suave">
           Se muestran los primeros {rows.length} de {total}.
         </p>
       )}

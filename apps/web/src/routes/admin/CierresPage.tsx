@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { CajaSchema, CierreSchema } from '@codelabs-pos/shared';
 import { Link } from 'react-router';
 import { useSession } from '../../auth/session';
+import { PageHeader } from '../../components/PageHeader';
 import { Button, ErrorText, Field, SelectField } from '../../components/ui';
 import { getJson } from '../../lib/api';
 import { formatDate } from '../../lib/forms';
@@ -39,7 +40,7 @@ export function CierresPage() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-xl font-bold">Cierres de caja</h2>
+      <PageHeader title="Cierres de caja" />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Field
           label="Desde"
